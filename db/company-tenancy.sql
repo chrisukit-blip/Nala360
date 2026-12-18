@@ -52,7 +52,7 @@ create trigger company_enroll_owner after insert on public.companies
 
 revoke all on public.companies,public.company_members from public,anon,authenticated;
 grant select on public.companies,public.company_members to authenticated;
-grant insert(name), update(name) on public.companies to authenticated;
+grant insert(id,name), update(name) on public.companies to authenticated;
 create policy companies_select on public.companies for select to authenticated
  using (nala_private.can_access(id,false));
 create policy companies_insert on public.companies for insert to authenticated
@@ -93,3 +93,8 @@ create policy quotes_delete on public.quotes for delete to authenticated using (
 -- Personal profiles are not company records and remain private per-user.
 -- Future notes, attachments, financial transactions, appointments, and AI logs
 -- must also have NOT NULL company_id, tenant-scoped foreign keys and matching RLS.
+
+-- Composite targets guarantee future child records cannot reference another tenant.
+alter table public.clients add constraint clients_company_id_id_key unique(company_id,id);
+alter table public.quotes add constraint quotes_company_id_id_key unique(company_id,id);
+-- Example for future notes: foreign key(company_id,client_id) references public.clients(company_id,id).
