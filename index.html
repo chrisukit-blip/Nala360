@@ -2,27 +2,114 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nala 360</title>
 <style>
-body{font-family:Arial;background:#f5f7f6;margin:0;color:#193b36}
-header{background:#193b36;color:white;text-align:center;padding:35px}
-main{padding:20px;max-width:500px;margin:auto}
-.card{background:white;padding:20px;margin:15px 0;border-radius:15px}
-button{background:#193b36;color:white;border:0;padding:12px;border-radius:8px}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f4f7f6;color:#193b36}
+header{background:#193b36;color:white;padding:28px 18px;text-align:center}
+main{max-width:650px;margin:auto;padding:18px}
+.card{background:white;padding:20px;margin:14px 0;border-radius:15px;box-shadow:0 2px 9px #0001}
+button{background:#193b36;color:white;border:0;border-radius:9px;padding:12px 16px;margin:5px 4px 5px 0;cursor:pointer}
+input,textarea{width:100%;padding:12px;margin:7px 0 14px;border:1px solid #bbb;border-radius:8px;font:inherit}
+label{font-weight:bold}
+.hidden{display:none}
+.voce{border-bottom:1px solid #ddd;padding:12px 0}
+.totale{font-size:25px;font-weight:bold;text-align:right}
+small{color:#666}
+@media print{header,.no-print{display:none!important}body{background:white}.card{box-shadow:none}}
 </style>
 </head>
 <body>
 <header><h1>Nala 360</h1><p>Il tuo assistente professionale</p></header>
 <main>
+<section id="home">
 <h2>Scegli il tuo settore</h2>
-<div class="card"><h3>🏗️ Edilizia</h3><button onclick="apri('Edilizia')">Entra</button></div>
-<div class="card"><h3>🎉 Eventi</h3><button onclick="apri('Eventi')">Entra</button></div>
-<div class="card"><h3>📚 Education</h3><button onclick="apri('Education')">Entra</button></div>
-<p id="risultato"></p>
+<div class="card"><h3>🏗️ Edilizia</h3><button onclick="apriEdilizia()">Entra</button></div>
+<div class="card"><h3>🎉 Eventi</h3><p>Modulo in preparazione</p></div>
+<div class="card"><h3>📚 Education</h3><p>Modulo in preparazione</p></div>
+</section>
+<section id="edilizia" class="hidden">
+<div class="no-print"><button onclick="torna()">← Indietro</button></div>
+<div class="card">
+<h2>Preventivo Edilizia</h2>
+<label for="cliente">Nome cliente</label>
+<input id="cliente" placeholder="Nome e cognome">
+<label for="indirizzo">Indirizzo cantiere</label>
+<input id="indirizzo" placeholder="Via, città">
+<label for="descrizione">Descrizione lavori</label>
+<textarea id="descrizione" rows="3" placeholder="Descrivi l'intervento"></textarea>
+</div>
+<div class="card">
+<h3>Voci del preventivo</h3>
+<div id="voci"></div>
+<div class="no-print"><button onclick="aggiungiVoce()">+ Aggiungi lavorazione</button></div>
+<p class="totale">Totale: <span id="totale">0,00 €</span></p>
+<small>Importo indicativo; imposte e condizioni da definire.</small>
+</div>
+<div class="card no-print">
+<button onclick="salva()">Salva bozza</button>
+<button onclick="window.print()">Stampa / Salva PDF</button>
+<p id="messaggio" role="status"></p>
+<small>La bozza viene salvata soltanto nel browser di questo dispositivo. Non inserire dati sensibili durante i test.</small>
+</div>
+</section>
 </main>
 <script>
-function apri(nome){document.getElementById('risultato').textContent='Hai scelto: '+nome+'. Modulo in preparazione.';}
+const euro=n=>n.toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+function apriEdilizia(){
+document.getElementById('home').classList.add('hidden');
+document.getElementById('edilizia').classList.remove('hidden');
+if(!document.querySelector('.voce'))aggiungiVoce();
+}
+function torna(){
+document.getElementById('edilizia').classList.add('hidden');
+document.getElementById('home').classList.remove('hidden');
+}
+function aggiungiVoce(d={}){
+const div=document.createElement('div');
+div.className='voce';
+div.innerHTML='<label>Lavorazione</label><input class="nome" placeholder="Es. Imbiancatura"><label>Quantità</label><input class="quantita" type="number" min="0" step="any" value="1"><label>Prezzo unitario (€)</label><input class="prezzo" type="number" min="0" step="any" value="0"><button type="button" class="rimuovi no-print">Rimuovi</button>';
+div.querySelector('.nome').value=d.nome||'';
+div.querySelector('.quantita').value=d.quantita??1;
+div.querySelector('.prezzo').value=d.prezzo??0;
+div.querySelectorAll('input').forEach(el=>el.addEventListener('input',calcola));
+div.querySelector('.rimuovi').onclick=()=>{div.remove();calcola()};
+document.getElementById('voci').appendChild(div);
+calcola();
+}
+function datiVoci(){
+return [...document.querySelectorAll('.voce')].map(v=>({
+nome:v.querySelector('.nome').value,
+quantita:Number(v.querySelector('.quantita').value)||0,
+prezzo:Number(v.querySelector('.prezzo').value)||0
+}));
+}
+function calcola(){
+const totale=datiVoci().reduce((s,v)=>s+Math.max(0,v.quantita)*Math.max(0,v.prezzo),0);
+document.getElementById('totale').textContent=euro(totale);
+}
+function salva(){
+const dati={
+cliente:document.getElementById('cliente').value,
+indirizzo:document.getElementById('indirizzo').value,
+descrizione:document.getElementById('descrizione').value,
+voci:datiVoci()
+};
+try{
+localStorage.setItem('nala360-edilizia',JSON.stringify(dati));
+document.getElementById('messaggio').textContent='Bozza salvata su questo dispositivo.';
+}catch(e){
+document.getElementById('messaggio').textContent='Impossibile salvare: controlla lo spazio o le impostazioni del browser.';
+}
+}
+try{
+const dati=JSON.parse(localStorage.getItem('nala360-edilizia')||'null');
+if(dati){
+['cliente','indirizzo','descrizione'].forEach(id=>document.getElementById(id).value=dati[id]||'');
+(dati.voci||[]).forEach(aggiungiVoce);
+}
+}catch(e){}
 </script>
 </body>
 </html>
