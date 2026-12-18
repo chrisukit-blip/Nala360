@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nala 360</title>
+<style>
+body{font-family:Arial;background:#f5f7f6;margin:0;color:#193b36}
+header{background:#193b36;color:white;text-align:center;padding:35px}
+main{padding:20px;max-width:500px;margin:auto}
+.card{background:white;padding:20px;margin:15px 0;border-radius:15px}
+button{background:#193b36;color:white;border:0;padding:12px;border-radius:8px}
+</style>
+</head>
+<body>
+<header><h1>Nala 360</h1><p>Il tuo assistente professionale</p></header>
+<main>
+<h2>Scegli il tuo settore</h2>
+<div class="card"><h3>🏗️ Edilizia</h3><button onclick="apri('Edilizia')">Entra</button></div>
+<div class="card"><h3>🎉 Eventi</h3><button onclick="apri('Eventi')">Entra</button></div>
+<div class="card"><h3>📚 Education</h3><button onclick="apri('Education')">Entra</button></div>
+<p id="risultato"></p>
+</main>
+<script>
+function apri(nome){document.getElementById('risultato').textContent='Hai scelto: '+nome+'. Modulo in preparazione.';}
+</script>
+</body>
+</html>
