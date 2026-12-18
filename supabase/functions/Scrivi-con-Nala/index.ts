@@ -28,7 +28,7 @@ if (!verifica.ok) {
 
 const utente = await verifica.json();
 
-if (utente.id !== "5a72fdbc-2f48-45e5-9e00-2b00ad0c83e4") {
+if (utente.id !== Deno.env.get("NALA_PILOT_USER_ID")) {
   return json({ error: "Utente non autorizzato" }, 403);
 }
 
