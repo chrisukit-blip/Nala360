@@ -31,6 +31,12 @@ body{margin:0}main{padding:20px 15px calc(105px + env(safe-area-inset-bottom))}h
 <p class="hint">Lezione dimostrativa di Nala Education.</p></div><p class="quiet">Demo · Classi e lezioni restano in questo browser. Usa nomi di classe generici, senza dati personali degli alunni.</p></main><dialog id="editor" aria-label="Modifica dati"></dialog>
 <nav aria-label="Menu principale"><div class="tabs"><button data-view="agenda"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M7 15H10M14 15H17"/></svg>Agenda</button><button data-view="groups"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M2 21v-2q0-5 8-5t8 5v2M17 5q6 3 0 6M19 14q4 1 3 7"/></svg>Classi</button><button data-view="plans"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3H14L19 8V21H5ZM14 3V8H19M9 12H15M9 16H13"/></svg>Lezioni</button><button data-view="library"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20"/></svg>Materiali</button></div></nav>
 <script>
+const signed=new URLSearchParams(location.search).get('account')==='1';
+let cloud=null;
+if(signed){
+ try{cloud=parent.connectNala(window,'education')}catch{document.body.textContent='Apri lo spazio personale dalla schermata di accesso di Nala 360.';throw Error('Accesso richiesto')}
+}
+
 const $=id=>document.getElementById(id),zoo=[['🐱','cat'],['🐶','dog'],['🐰','rabbit'],['🐟','fish'],['🐦','bird'],['🐸','frog']];
 function show(id){document.querySelectorAll('[data-tab]').forEach(b=>{const on=b.dataset.tab===id;$(b.dataset.tab).hidden=!on;b.setAttribute('aria-pressed',String(on))});window.scrollTo(0,0)}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>show(b.dataset.tab));
@@ -44,10 +50,11 @@ $('next').onclick=()=>{if(++i===6){i=0;points=0;order=shuffle([...zoo])}round()}
 const KEY='nala-education-planner-v1',palette=['#7954bd','#3379c2','#278676','#bb5c7f','#c07a28','#556180'],names=['Lilla','Blu','Verde','Rosa','Ocra','Grigio'];
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID(),iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>iso(new Date()),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let x=date(d);x.setDate(x.getDate()+n);return iso(x)},monday=d=>add(d,-((date(d).getDay()+6)%7)),fmt=(d,opts={weekday:'long',day:'numeric',month:'long'})=>date(d).toLocaleDateString('it-IT',opts),cap=s=>s[0].toUpperCase()+s.slice(1);
+if(cloud){document.querySelector('.bar a').hidden=true;document.querySelector('.quiet').textContent='Archivio personale online · Usa solo dati di fantasia, senza informazioni personali degli alunni.'}
 let db={groups:[],plans:[]},view='agenda',day=today(),week=false,selected='',filter='',opened='',previous='',storageOK=true;
 function warn(){storageOK=false;$('warn').hidden=false}
-try{const data=JSON.parse(localStorage.getItem(KEY));if(data){if(!Array.isArray(data.groups)||!Array.isArray(data.plans))throw Error();db=data}}catch{warn()}
-function persist(){if(storageOK)try{localStorage.setItem(KEY,JSON.stringify(db))}catch{warn()}}
+try{const data=cloud?cloud.initial:JSON.parse(localStorage.getItem(KEY));if(data){if(!Array.isArray(data.groups)||!Array.isArray(data.plans))throw Error();db=data}}catch{warn()}
+function persist(){if(cloud){cloud.save(db);return}if(storageOK)try{localStorage.setItem(KEY,JSON.stringify(db))}catch{warn()}}
 const group=id=>db.groups.find(g=>g.id===id),plan=id=>db.plans.find(p=>p.id===id),color=g=>palette[g?.color]||palette[0],sorted=()=>db.plans.slice().sort((a,b)=>((a.day||'9999')+a.time).localeCompare((b.day||'9999')+b.time)),on=d=>sorted().filter(p=>p.day===d);
 const button=(txt,act,cl='',key='')=>'<button type="button" class="'+cl+'" data-act="'+act+'" data-key="'+safe(key)+'">'+txt+'</button>',head=(title,extra='')=>'<div class="row toolbar"><h1>'+safe(title)+'</h1>'+extra+'</div>',newLesson=()=>button('+ Lezione','new'),blank=(title,txt,action)=>'<article class="empty"><h2>'+title+'</h2><p>'+txt+'</p>'+action+'</article>';
 function card(p){const g=group(p.group);return button('<i class="stripe" style="background:'+color(g)+'"></i>'+(p.time&&p.day?'<span class="hour">'+safe(p.time)+'<small>'+safe(p.duration)+' min</small></span>':'')+'<span><strong>'+(p.done?'✓ ':'')+safe(p.title)+'</strong><small>'+safe(g?.title||'Senza classe')+' · '+(p.day?fmt(p.day,{day:'numeric',month:'short',year:'numeric'}):'Da programmare')+'</small></span>','open','item',p.id)}
@@ -68,7 +75,7 @@ const historyOf=(s,t='')=>s.logs.filter(r=>!t||norm(r.title)===norm(t)).sort((a,
 const topics=rows=>[...new Map(rows.flatMap(s=>s.logs.map(r=>[norm(r.title),r.title]))).values()].sort((a,b)=>a.localeCompare(b,'it'));
 const stampDate=d=>fmt(d,{day:'numeric',month:'short',year:'numeric'});
 const badge=n=>'<span class="rank r'+Number(n)+'">'+levels[n]+'</span>';
-const privacyText='Usa solo codici e osservazioni di fantasia. I dati restano su questo browser senza accesso protetto.';
+const privacyText=cloud?'Prova solo con codici e osservazioni di fantasia.': 'Usa solo codici e osservazioni di fantasia. I dati restano su questo browser senza accesso protetto.';
 function topicPicker(rows){
  const list=topics(rows);if(!list.includes(topic))topic='';
  return list.length?'<label class="picker">Obiettivo<select id="skill"><option value="">Tutti gli obiettivi</option>'+list.map(t=>'<option '+(topic===t?'selected':'')+'>'+safe(t)+'</option>').join('')+'</select></label>':''
@@ -203,4 +210,5 @@ document.addEventListener('click',e=>{
 });
 render();
 </script></body></html>
+
 
