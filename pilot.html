@@ -65,7 +65,9 @@ form .row button{flex:auto}
 #quoteForm button[type=submit]{flex-basis:100%}
 .login{margin:1vh auto;padding:18px}
 }
-</style></head><body><header><div class="brand"><div class="brandmark" aria-hidden="true">N</div><div><strong>Nala<span>360</span></strong><small>Il tuo lavoro, organizzato</small></div></div><div id="account"></div></header><main><div id="notice" role="status" aria-live="polite"></div><div id="root"></div></main><footer>Nala 360 · Versione pilota per artigiani</footer><div class="print-only" id="print"></div><script>
+.choice{font-size:18px;text-align:left;padding:20px;background:#eaf3ff;color:#20548e}.choice:after{content:"›";float:right}.rose{background:#fae8f1;color:#994f73}.violet{background:#eee9fc;color:#6647ac}.inSpace>header,.inSpace>footer{display:none}.inSpace main{padding:0;max-width:none}.inSpace #root{height:100vh;height:100dvh;display:flex;flex-direction:column}.syncBar{display:flex;align-items:center;gap:6px;padding:4px 8px;flex-wrap:wrap;background:white;border-bottom:1px solid var(--line)}.syncBar button{font-size:13px;padding:6px 10px}.syncBar span{flex:1;min-width:100px;font-size:13px;text-align:center;color:#196353}.syncBar span.bad{color:#a53824;flex-basis:60%}#module{width:100%;border:0;min-height:0;flex:1}
+@media(max-width:720px){body:has(.sectorsBtn) .mobile-company{max-width:22vw}body:has(.sectorsBtn) header{padding:8px;gap:4px}body:has(.sectorsBtn) .brand strong{display:none}}
+</style></head><body><header><div class="brand"><div class="brandmark" aria-hidden="true">N</div><div><strong>Nala<span>360</span></strong><small>Il tuo lavoro, organizzato</small></div></div><div id="account"></div></header><main><div id="notice" role="status" aria-live="polite"></div><div id="root"></div></main><footer>Nala 360 · Versione pilota</footer><div class="print-only" id="print"></div><script>
 "use strict";
 const BASE="https://ckweazflzptmcwaptitw.supabase.co",KEY="sb_publishable_6eXMumRmTV5GTyVyjCdR9A_r0YeNS_h";
 const $=id=>document.getElementById(id),root=$("root"),esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;"),money=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(n),day=v=>v?new Date(v).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"}):"—",statusNames={draft:"Bozza",sent:"Inviato",accepted:"Accettato",rejected:"Rifiutato"},types=["sopralluogo","appuntamento","richiamo","cantiere"],trades=["Ristrutturazioni","Idraulica","Elettricità","Imbiancatura","Cartongesso","Piastrelle","Parquet","Falegnameria","Serramenti","Altro"];
@@ -78,9 +80,14 @@ async function request(path,method="GET",body,auth=true,prefer="return=represent
  if(auth)headers.Authorization="Bearer "+session.access_token;
  if(path.startsWith("/rest/"))headers.Prefer=prefer;
  let r=await fetch(BASE+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
- if(auth&&r.status===401&&retry&&session?.refresh_token){try{session=await request("/auth/v1/token?grant_type=refresh_token","POST",{refresh_token:session.refresh_token},false); return request(path,method,body,auth,prefer,false)}catch(e){session=null;renderLogin();throw Error("Sessione scaduta. Accedi di nuovo.")}}
+ if(auth&&r.status===401&&retry&&session?.refresh_token){
+ const before=session;
+ try{if(headers.Authorization==="Bearer "+before.access_token){before.refreshing??=request("/auth/v1/token?grant_type=refresh_token","POST",{refresh_token:before.refresh_token},false);const next=await before.refreshing;if(session===before)session=next}}
+ catch(e){delete before.refreshing;if(!activeSpace?.pending)renderLogin();throw Error("Sessione scaduta. Accedi di nuovo.")}
+ if(session?.user?.id!==before.user.id)throw Error("Sessione cambiata.");return request(path,method,body,auth,prefer,false)
+ }
  const raw=await r.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{}
- if(!r.ok){if(path.includes("/auth/v1/signup")||path.includes("/auth/v1/recover")){const msg=String(data?.msg||data?.message||data?.error_description||data?.error||"");if(r.status===429)throw Error("Troppe richieste email. Riprova più tardi.");if(/not authorized|email.*not.*allowed|email.*sending|smtp|error sending/i.test(msg))throw Error("L’invio email per questo indirizzo non è ancora abilitato. Puoi provare Nala senza account.");}if(path.startsWith("/functions/")&&r.status===502&&data?.status===429)throw Error("OpenAI non disponibile: limite API raggiunto. Usa le domande guidate o riprova dopo la verifica della disponibilità.");throw Error(data?.msg||data?.message||data?.error_description||data?.error||("Errore "+r.status));}return data;
+ if(!r.ok){if(r.status===409&&path.includes("nala_workspaces"))throw Error("duplicate key");if(path.includes("/auth/v1/signup")||path.includes("/auth/v1/recover")){const msg=String(data?.msg||data?.message||data?.error_description||data?.error||"");if(r.status===429)throw Error("Troppe richieste email. Riprova più tardi.");if(/not authorized|email.*not.*allowed|email.*sending|smtp|error sending/i.test(msg))throw Error("L’invio email per questo indirizzo non è ancora abilitato. Puoi provare Nala senza account.");}if(path.startsWith("/functions/")&&r.status===502&&data?.status===429)throw Error("OpenAI non disponibile: limite API raggiunto. Usa le domande guidate o riprova dopo la verifica della disponibilità.");throw Error(data?.msg||data?.message||data?.error_description||data?.error||("Errore "+r.status));}return data;
 }
 function demoDb(table,query="",method="GET",body,prefer){
  const rows=demoTables?.[table];if(!rows)throw Error("Tabella demo non disponibile.");
@@ -92,19 +99,19 @@ function demoDb(table,query="",method="GET",body,prefer){
  throw Error("Operazione non disponibile nella demo.");
 }
 const db=(table,query="",method="GET",body,prefer)=>demoMode?demoDb(table,query,method,body,prefer):request("/rest/v1/"+table+(query?"?"+query:""),method,body,true,prefer);
-function startDemo(){
+function startDemo(){sectorMode="edilizia";
  const d=new Date(),date=n=>new Date(d.getTime()+n*86400000).toISOString(),only=n=>date(n).slice(0,10);
  const cid="demo-company",uid="demo-user";demoMode=true;session={user:{id:uid}};page="home";
  demoTables={companies:[{id:cid,name:"Impresa Dimostrativa",details:{owner:"Mario Esempio",address:"Via Esempio 1"}}],company_members:[{company_id:cid,user_id:uid,role:"owner"}],clients:[{id:"demo-c1",company_id:cid,name:"Cliente Demo Rossi",details:{address:"Via Esempio 10",notes:"Ristrutturazione bagno"},created_at:date(-3)},{id:"demo-c2",company_id:cid,name:"Cliente Demo Bianchi",details:{address:"Via Esempio 20",notes:"Imbiancatura"},created_at:date(-2)}],jobs:[{id:"demo-j1",company_id:cid,client_id:"demo-c1",title:"Sopralluogo bagno",kind:"sopralluogo",due_at:date(1),completed:false,notes:"Misurare pavimento",created_at:date(-1)}],quotes:[{id:"demo-q1",company_id:cid,client_id:"demo-c2",client_name:"Cliente Demo Bianchi",sector:"edilizia",status:"accepted",items:[{name:"Imbiancatura pareti",unit:"m²",quantity:25,unit_price:20}],details:{trade:"Imbiancatura",description:"Imbiancatura pareti interne",address:"Via Esempio 20",vat:10,advance:100,advance_due:only(1),due:only(7),received:100,terms:"Condizioni dimostrative"},created_at:date(-1)}]};
  company=demoTables.companies[0];return loadCompanies();
 }
 const scope=()=> "company_id=eq."+encodeURIComponent(company.id),canFinance=()=>["owner","admin"].includes(role),byClient=id=>clients.find(x=>x.id===id),total=q=>(q.items||[]).reduce((s,x)=>s+Math.round(Number(x.quantity)*Math.round(Number(x.unit_price)*100)),0)/100,withTax=q=>{const t=total(q),rate=q.details?.vat;return rate===null||rate===undefined||rate===""?t:Math.round(t*(100+Number(rate)))/100},balance=q=>Math.max(0,Math.round((withTax(q)-Number(q.details?.received||0))*100)/100);
-function clearDemo(){demoMode=false;demoTables=null;session=null;company=null;clients=[];quotes=[];jobs=[];companies=[];aiText="";}
+function clearDemo(){clearSpace();role="";sectorMode="hub";demoMode=false;demoTables=null;session=null;company=null;clients=[];quotes=[];jobs=[];companies=[];aiText="";}
 function authPanel(mode="login",email=""){
  clearDemo();$("account").textContent="";
  const signup=mode==="signup",recover=mode==="recover";
  const password=signup?field("newPassword","Scegli una password (almeno 12 caratteri)","","password")+field("repeatPassword","Ripeti password","","password"):recover?"":field("password","Password","","password");
- root.innerHTML='<section class="card login"><h1>'+ (signup?"Crea il tuo account":recover?"Recupera password":"Benvenuto in Nala.")+'</h1><p class="muted">'+(signup?"Crea il tuo spazio privato. Verifica la tua email per attivarlo.":recover?"Ti invieremo le istruzioni via email se il servizio è disponibile.":"Accedi per gestire clienti, sopralluoghi e preventivi.")+'</p><form id="'+(signup?"signupForm":recover?"recoverForm":"loginForm")+'">'+field("email","Email",email,"email")+password+'<button type="submit" style="width:100%;margin-top:18px">'+(signup?"Registrati":recover?"Invia istruzioni":"Accedi")+'</button></form><div class="stack" style="margin-top:14px">'+(signup||recover?btn("Torna all’accesso","auth:login"):btn("Crea un account","auth:signup")+btn("Password dimenticata?","auth:recover","light"))+'</div>'+(!signup&&!recover?'<hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><p class="muted">Nessun account necessario. Usa solo dati inventati: le modifiche sono temporanee e non vengono inviate al server.</p><button type="button" class="secondary" style="width:100%" data-action="demo">Prova senza account</button>':'')+'<p class="muted" style="margin-top:14px">Versione pilota. Non utilizzare dati reali di clienti prima della convalida interna.</p></section>';
+ root.innerHTML='<section class="card login"><h1>'+ (signup?"Crea il tuo account":recover?"Recupera password":"Benvenuto in Nala.")+'</h1><p class="muted">'+(signup?"Crea il tuo spazio privato. Verifica la tua email per attivarlo.":recover?"Ti invieremo le istruzioni via email se il servizio è disponibile.":"Un account per Edilizia, Eventi ed Education.")+'</p><form id="'+(signup?"signupForm":recover?"recoverForm":"loginForm")+'">'+field("email","Email",email,"email")+password+'<button type="submit" style="width:100%;margin-top:18px">'+(signup?"Registrati":recover?"Invia istruzioni":"Accedi")+'</button></form><div class="stack" style="margin-top:14px">'+(signup||recover?btn("Torna all’accesso","auth:login"):btn("Crea un account","auth:signup")+btn("Password dimenticata?","auth:recover","light"))+'</div>'+(!signup&&!recover?'<hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><p class="muted">Nessun account necessario. Usa solo dati inventati: le modifiche sono temporanee e non vengono inviate al server.</p><button type="button" class="secondary" style="width:100%" data-action="demo">Prova senza account</button>':'')+'<p class="muted" style="margin-top:14px">Versione pilota. Non utilizzare dati reali di clienti prima della convalida interna.</p></section>';
  const ef=$("email");if(ef){ef.required=true;ef.autocomplete="email"}if($("password")){$("password").required=true;$("password").autocomplete="current-password"}for(const x of ["newPassword","repeatPassword"]){if($(x)){$(x).required=true;$(x).minLength=12;$(x).autocomplete="new-password"}}
 }
 function renderLogin(email=""){authPanel("login",email)}
@@ -126,7 +133,7 @@ async function loadCompanies(){
  if(!companies.length){company=null;renderOnboarding();return}
  company=companies.find(c=>c.id===company?.id)||companies[0];await loadCompany();
 }
-function renderOnboarding(){ $("account").innerHTML=btn("Esci","logout","light");root.innerHTML='<section class="card login"><h1>La tua attività</h1><p>Crea lo spazio della tua azienda. I dati restano separati dalle altre attività.</p><form id="companyForm">'+field("newCompany","Nome azienda", "")+'<button type="submit" style="margin-top:15px">Crea attività</button></form></section>'}
+function renderOnboarding(){ $("account").innerHTML=btn("Esci","logout","light");root.innerHTML='<section class="card login"><h1>La tua attività</h1><p>Scegli un nome per il tuo spazio, ad esempio “Le mie classi”.</p><form id="companyForm">'+field("newCompany","Nome attività o spazio personale", "")+'<button type="submit" style="margin-top:15px">Crea attività</button></form></section>'}
 async function loadCompany(){
  const m=await db("company_members",scope()+"&user_id=eq."+encodeURIComponent(session.user.id)+"&select=role"); role=m[0]?.role||"";
  if(!role)throw Error("Non sei membro di questa azienda.");
@@ -139,12 +146,12 @@ function appIcon(p){
 }
 function layout(content){
  window.scrollTo(0,0);
- $("account").innerHTML='<button class="mobile-company" data-action="nav:settings" aria-label="Dati attività"><span>'+esc(company.name)+'</span> ⚙</button>'+btn("Esci","logout","light");
+ $("account").innerHTML=(demoMode?"":btn("Settori","sector:hub","light sectorsBtn"))+'<button class="mobile-company" data-action="nav:settings" aria-label="Dati attività"><span>'+esc(company.name)+'</span> ⚙</button>'+btn("Esci","logout","light");
  let tabs=[["home","Panoramica","⌂"],["clients","Clienti","♙"],["jobs","Agenda","▦"],...(canFinance()?[["quotes","Preventivi","▤"],["payments","Incassi","€"]]:[]),["settings","Attività","⚙"]];
  let active=content.includes('id="clientForm"')?"clients":content.includes('id="jobForm"')?"jobs":content.includes('id="quoteForm"')?"quotes":page;
  root.innerHTML='<div class="workspace"><aside class="sidebar"><div class="company-box"><div class="company-mark" aria-hidden="true">'+esc(company.name.charAt(0).toUpperCase())+'</div><div><strong>'+esc(company.name)+'</strong><small>Spazio di lavoro</small></div></div>'+(companies.length>1?'<select class="company-select" id="companySelect" aria-label="Cambia attività">'+companies.map(c=>opt(c.id,c.name,company.id)).join("")+'</select>':'')+'<nav aria-label="Navigazione">'+tabs.map(([p,t,icon])=>'<button type="button" class="'+(p===active?"active":"")+'" data-action="nav:'+p+'"'+(p===active?' aria-current="page"':'')+'><span class="nav-icon" aria-hidden="true">'+appIcon(p)+'</span>'+(p==="home"?'<span class="long-name">Panoramica</span><span class="short-name">Home</span>':t)+'</button>').join("")+'</nav></aside><div class="content">'+(demoMode?'<div class="msg"><strong>Demo</strong> · Dati di prova temporanei</div>':'')+content+'</div></div>';
 }
-function render(){if(!company)return; if(!canFinance()&&["quotes","payments"].includes(page))page="home";({home:home,clients:clientList,jobs:jobList,quotes:quoteList,payments:payments,settings:settings}[page]||home)()}
+function render(){if(!company)return;if(!demoMode&&sectorMode==="hub")return hub(); if(!canFinance()&&["quotes","payments"].includes(page))page="home";({home:home,clients:clientList,jobs:jobList,quotes:quoteList,payments:payments,settings:settings}[page]||home)()}
 function home(){
  let pending=jobs.filter(j=>!j.completed),overdue=pending.filter(j=>new Date(j.due_at)<new Date()),unpaid=quotes.filter(q=>q.status==="accepted"&&balance(q)>0),finance=canFinance();
  const tile=(icon,label,value,detail="")=>'<div class="card metric-card"><div class="metric-label"><span class="metric-mark" aria-hidden="true">'+icon+'</span>'+label+'</div><div class="metric">'+value+'</div>'+(detail?'<div class="muted">'+detail+'</div>':'')+'</div>';
@@ -178,7 +185,7 @@ function line(x={}){
  $("lines").append(d)
 }
 function itemUnit(l){const unit=l.querySelector(".lunit").value;return (unit==="__custom__"?l.querySelector(".lunitcustom").value:unit).trim()}
-function quoteEdit(id,client){if(!canFinance())return;if(!clients.length){notify("Prima aggiungi un cliente.");clientEdit("new");return}let q=quotes.find(x=>x.id===id)||{details:{},items:[],status:"draft",client_id:client};let d=q.details||{};layout('<section class="card"><h1>'+ (q.id?"Preventivo":"Nuovo preventivo")+'</h1><form id="quoteForm" data-id="'+esc(q.id||"")+'"><label for="qclient">Cliente</label><select id="qclient">'+clients.map(c=>opt(c.id,c.name,q.client_id)).join("")+'</select><label for="trade">Mestiere</label><select id="trade">'+trades.map(t=>opt(t,t,d.trade)).join("")+'</select>'+field("qaddress","Indirizzo cantiere",d.address)+area("qdesc","Descrizione lavori",d.description)+'<h2 style="margin-top:18px">Lavorazioni</h2><div id="lines"></div><div class="row" style="margin:12px 0">'+btn("+ Aggiungi voce","addLine")+'</div>'+field("qvat","IVA % (lascia vuoto se da definire)",d.vat??"","number")+area("qterms","Condizioni e pagamenti",d.terms)+field("qadvance","Acconto concordato in euro (facoltativo)",d.advance??"","number")+field("qadvanceDue","Scadenza acconto concordata",d.advance_due||"","date")+field("qdue","Scadenza saldo concordata",d.due||"","date")+'<label for="qstatus">Stato</label><select id="qstatus">'+Object.entries(statusNames).map(([v,n])=>opt(v,n,q.status)).join("")+'</select><div class="total" id="qtotal"></div><div class="row" style="margin-top:14px"><button type="submit">Salva preventivo</button>'+btn("Stampa / PDF","printQuote")+btn("Annulla","nav:quotes")+'</div></form></section><section class="card ai"><h2>✦ Scrivi con Nala</h2><p class="muted">Descrivi il lavoro o chiedi di migliorare una descrizione. Il pilota ha un limite mensile di richieste. Misure e prezzi restano sempre a tuo controllo. Non inserire nominativi, recapiti o altri dati personali. Nala ti propone un testo, tu lo controlli.</p><textarea id="prompt" placeholder="Es. aiutami a descrivere la ristrutturazione di un bagno di 6 m²"></textarea><button type="button" data-action="askAI">Chiedi a Nala</button> <button type="button" class="secondary" data-action="guided">Domande guidate</button><div id="aiResult"></div></section>'); (q.items.length?q.items:[{}]).forEach(line);calc()}
+function quoteEdit(id,client){if(!canFinance())return;if(!clients.length){notify("Prima aggiungi un cliente.");clientEdit("new");return}let q=quotes.find(x=>x.id===id)||{details:{},items:[],status:"draft",client_id:client};let d=q.details||{};layout('<section class="card"><h1>'+ (q.id?"Preventivo":"Nuovo preventivo")+'</h1><form id="quoteForm" data-id="'+esc(q.id||"")+'"><label for="qclient">Cliente</label><select id="qclient">'+clients.map(c=>opt(c.id,c.name,q.client_id)).join("")+'</select><label for="trade">Mestiere</label><select id="trade">'+trades.map(t=>opt(t,t,d.trade)).join("")+'</select>'+field("qaddress","Indirizzo cantiere",d.address)+area("qdesc","Descrizione lavori",d.description)+'<h2 style="margin-top:18px">Lavorazioni</h2><div id="lines"></div><div class="row" style="margin:12px 0">'+btn("+ Aggiungi voce","addLine")+'</div>'+field("qvat","IVA % (lascia vuoto se da definire)",d.vat??"","number")+area("qterms","Condizioni e pagamenti",d.terms)+field("qadvance","Acconto concordato in euro (facoltativo)",d.advance??"","number")+field("qadvanceDue","Scadenza acconto concordata",d.advance_due||"","date")+field("qdue","Scadenza saldo concordata",d.due||"","date")+'<label for="qstatus">Stato</label><select id="qstatus">'+Object.entries(statusNames).map(([v,n])=>opt(v,n,q.status)).join("")+'</select><div class="total" id="qtotal"></div><div class="row" style="margin-top:14px"><button type="submit">Salva preventivo</button>'+btn("Stampa / PDF","printQuote")+btn("Annulla","nav:quotes")+'</div></form></section><section class="card ai"><h2>Guida al preventivo</h2><p class="muted">Scegli il mestiere e controlla quali informazioni raccogliere prima di inviare il preventivo.</p><button type="button" class="secondary" data-action="guided">Domande guidate</button><div id="aiResult"></div></section>'); (q.items.length?q.items:[{}]).forEach(line);calc()}
 function readItems(strict=false){return Array.from($("lines").children).map(l=>{let name=l.querySelector(".lname").value.trim(),unit=itemUnit(l),qty=l.querySelector(".lqty").value,price=l.querySelector(".lprice").value,q=Number(qty),p=Number(price);if(strict&&(!name||!unit||!qty||!price||!Number.isFinite(q)||q<=0||!Number.isFinite(p)||p<0||q>1000000||p>1000000))throw Error("Compila lavorazione, unità, quantità positiva e prezzo valido (anche 0 se gratuito).");return {name,unit,quantity:Number.isFinite(q)&&q>0?q:0,unit_price:Number.isFinite(p)&&p>=0?Math.round(p*100)/100:0}})}
 function quoteData(strict=false){let c=byClient(val("qclient")),vatRaw=val("qvat"),vat=vatRaw===""?null:Number(vatRaw);if(strict&&(!c||!$("lines").children.length||vat!==null&&(!Number.isFinite(vat)||vat<0||vat>100)))throw Error("Controlla cliente, voci e aliquota IVA.");let old=quotes.find(q=>q.id===$("quoteForm").dataset.id);const q={client_name:c?.name||"",client_id:c?.id,sector:"edilizia",status:val("qstatus"),items:readItems(strict),details:{...old?.details,trade:val("trade"),address:val("qaddress"),description:val("qdesc"),vat:vat,terms:val("qterms"),advance:val("qadvance")===""?null:Number(val("qadvance")),advance_due:val("qadvanceDue"),due:val("qdue")}};if(strict&&q.details.advance!==null&&(!Number.isFinite(q.details.advance)||q.details.advance<0||q.details.advance>withTax(q)||q.details.vat===null))throw Error("Per l’acconto indica un importo valido e l’IVA già concordata.");return q}
 function calc(){if(!$("qtotal"))return;const q=quoteData();$("qtotal").textContent="Totale "+money(withTax(q))+(q.details.vat===null?" (IVA da definire)":" IVA inclusa")}
@@ -207,9 +214,76 @@ async function handleSubmit(e){e.preventDefault(); const f=e.target,id=f.dataset
  }catch(err){notify(err.message,true)}finally{busy=false;if(submit)submit.disabled=false}}
 document.addEventListener("submit",handleSubmit);
 document.addEventListener("input",e=>{if(e.target.id==="search"){let t=e.target.value.toLowerCase();$("clientEntries").innerHTML=clientEntries(clients.filter(c=>[c.name,c.details?.phone,c.details?.address].some(v=>String(v||"").toLowerCase().includes(t))))}if($("quoteForm")&&(e.target.closest("#lines")||e.target.id==="qvat"))calc()});
-document.addEventListener("change",async e=>{if(e.target.id==="companySelect"){company=companies.find(c=>c.id===e.target.value);page="home";try{await loadCompany()}catch(err){notify(err.message,true)}}});
+document.addEventListener("change",async e=>{if(e.target.id==="companySelect"&&!busy){busy=true;const next=companies.find(c=>c.id===e.target.value);clearSpace();clients=[];quotes=[];jobs=[];role="";root.innerHTML="";company=next;page="home";sectorMode="hub";try{await loadCompany()}catch(err){renderLogin();notify(err.message,true)}finally{busy=false}}});
 document.addEventListener("click",async e=>{let b=e.target.closest("[data-action]");if(!b||busy)return;let [act,id,client]=b.dataset.action.split(":");notify("");try{
- if(act==="demo"){await startDemo()}else if(act==="auth"){authPanel(id)}else if(act==="nav"){page=id;if(id==="jobs")allJobs=true;render()}else if(act==="client")clientEdit(id);else if(act==="job")jobEdit(id,client);else if(act==="quote")quoteEdit(id,client);else if(act==="payment")paymentEdit(id);else if(act==="advance")advanceDraft(id);else if(act==="printAdvance")window.print();else if(act==="reminder")reminderDraft(id);else if(act==="copyReminder"){await navigator.clipboard.writeText($("reminderText").value);notify("Testo copiato. Nessun messaggio inviato.");}else if(act==="guided")guided();else if(act==="addLine"){line();calc()}else if(act==="removeLine"){b.closest(".line").remove();calc()}else if(act==="printQuote")printQuote();else if(act==="logout"){if(demoMode){history.replaceState(null,"",APP_URL);renderLogin();notify("Demo chiusa. Nessun dato dimostrativo è stato conservato.")}else{try{await request("/auth/v1/logout","POST")}finally{session=null;renderLogin();notify("Disconnesso.")}}}else if(act==="askAI"){if(demoMode){guided();notify("Nella demo le domande guidate funzionano senza intelligenza artificiale.");return}const prompt=val("prompt");if(!prompt||prompt.length>4000)throw Error("Inserisci una richiesta di massimo 4000 caratteri.");busy=true;b.disabled=true;$("aiResult").textContent="Nala sta preparando una risposta…";try{const data=await request("/functions/v1/Scrivi-con-Nala","POST",{prompt});aiText=String(data.risposta||"");if(!aiText)throw Error("Nessuna risposta ricevuta.");$("aiResult").innerHTML='<div class="ai-output">'+esc(aiText)+'</div><div class="row" style="margin-top:12px">'+btn("Aggiungi alla descrizione","applyAI")+'</div>'}catch(err){$("aiResult").textContent="Assistente non disponibile: "+err.message}finally{busy=false;b.disabled=false}}else if(act==="applyAI"){if(confirm("Aggiungere il testo proposto alla descrizione?")){$("qdesc").value+=($("qdesc").value?"\n\n":"")+aiText;notify("Testo aggiunto. Controllalo prima di salvare.")}}
+ if(act==="sector"){await launchSector(id)}else if(act==="demo"){if(location.search.includes('all=1')){location.href="app.html"}else await startDemo()}else if(act==="auth"){authPanel(id)}else if(act==="nav"){page=id;if(id==="jobs")allJobs=true;render()}else if(act==="client")clientEdit(id);else if(act==="job")jobEdit(id,client);else if(act==="quote")quoteEdit(id,client);else if(act==="payment")paymentEdit(id);else if(act==="advance")advanceDraft(id);else if(act==="printAdvance")window.print();else if(act==="reminder")reminderDraft(id);else if(act==="copyReminder"){await navigator.clipboard.writeText($("reminderText").value);notify("Testo copiato. Nessun messaggio inviato.");}else if(act==="guided")guided();else if(act==="addLine"){line();calc()}else if(act==="removeLine"){b.closest(".line").remove();calc()}else if(act==="printQuote")printQuote();else if(act==="logout"){if(activeSpace?.saving)return;busy=true;try{if(activeSpace?.pending&&!confirm("Uscire e perdere le modifiche non salvate?"))return;if(demoMode){history.replaceState(null,"",APP_URL);renderLogin();notify("Demo chiusa. Nessun dato dimostrativo è stato conservato.")}else{try{await request("/auth/v1/logout","POST")}finally{session=null;renderLogin();notify("Disconnesso.")}}}finally{busy=false}}
  }catch(err){notify(err.message,true)}});
+let sectorMode='hub',activeSpace=null,loadingSpace=false;
+function clearSpace(){activeSpace=null;document.body.classList.remove('inSpace');$('print').replaceChildren();aiText=''}
+function hub(){
+ clearSpace();sectorMode='hub';page='home';notify('');
+ $('account').innerHTML=btn("Esci","logout","light");
+ root.innerHTML='<section class="card login"><h1>Scegli il tuo settore</h1><p class="muted">Account attivo · '+esc(company.name)+'</p>'+(companies.length>1?'<select class="company-select" id="companySelect" aria-label="Cambia attività">'+companies.map(c=>opt(c.id,c.name,company.id)).join("")+'</select>':'')+
+ '<div class="stack">'+btn('Edilizia','sector:edilizia','choice')+(canFinance()?btn('Eventi','sector:eventi','choice rose'):'')+btn('Education','sector:education','choice violet')+'</div><p class="muted" style="margin-top:16px">In Edilizia lavori con la tua attività. Eventi ed Education hanno archivi personali per ogni attività. Le demo restano separate.</p><p class="muted">Versione di prova. Usa dati fittizi, senza informazioni personali di clienti o alunni.</p></section>';
+}
+function showState(s,message,error=false){
+ if(s!==activeSpace)return;
+ $('syncText').textContent=message;
+ $('syncText').className=error?'bad':'';
+ $('redo').hidden=!error||s.conflict;$('exportCopy').hidden=!error;
+ $('reloadCopy').hidden=!error;
+}
+function enqueue(s,payload){
+ if(s!==activeSpace||s.user!==session?.user?.id||s.company!==company?.id)return;
+ s.pending=JSON.parse(JSON.stringify(payload));if(!s.failed)flushSpace(s)
+}
+async function flushSpace(s){
+ if(s!==activeSpace||s.saving||!s.pending||s.conflict)return;
+ s.saving=true;s.failed=false;showState(s,'Salvataggio…');
+ try{
+ while(s.pending&&s===activeSpace){
+ const value=s.pending;
+ const rows=s.rev?await db('nala_workspaces',s.query+'&revision=eq.'+s.rev+'&select=revision','PATCH',{payload:value,revision:s.rev+1}):await db('nala_workspaces','select=revision','POST',{company_id:s.company,sector:s.sector,payload:value});
+ if(!rows||rows.length!==1||Number(rows[0].revision)!==s.rev+1){s.conflict=true;throw Error('conflict')}
+ s.rev=Number(rows[0].revision);if(s.pending===value)s.pending=null;
+ }
+ showState(s,'Salvato online')
+ }catch(err){
+ s.failed=true;if(/duplicate key|unique constraint/i.test(err.message))s.conflict=true;
+ showState(s,s.conflict?'Versione diversa online. Salva una copia prima di ricaricare.':'Modifiche non salvate online. Conserva una copia o riprova.',true)
+ }finally{s.saving=false}
+}
+function connectNala(child,sector){
+ const s=activeSpace;if(!s||s.sector!==sector||$('module')?.contentWindow!==child)throw Error('Area personale non disponibile');
+ showState(s,s.rev?'Dati online':'Nuovo archivio');
+ return {initial:structuredClone(s.initial),save:value=>enqueue(s,value)}
+}
+async function launchSector(id){
+ if(loadingSpace||demoMode||!session||!company)return;
+ if(activeSpace?.saving){showState(activeSpace,'Salvataggio in corso…');return}
+ if(activeSpace?.pending&&!confirm('Ci sono modifiche non salvate. Vuoi abbandonarle?'))return;
+ if(id==='hub'){hub();return}
+ if(id==='edilizia'){clearSpace();sectorMode=id;page='home';render();return}
+ if(!['education','eventi'].includes(id)||id==='eventi'&&!canFinance())return;
+ loadingSpace=true;busy=true;notify('Apertura archivio…');
+ const query=scope()+'&user_id=eq.'+encodeURIComponent(session.user.id)+'&sector=eq.'+id;
+ try{
+ const rows=await db('nala_workspaces',query+'&select=revision,payload');
+ if(!Array.isArray(rows)||rows.length>1)throw Error('Archivio non disponibile');
+ const item=rows[0];if(item&&!(id==='education'?['groups','plans']:['agenda','quotes','clients','ads','tasks','categories']).every(k=>Array.isArray(item.payload?.[k])))throw Error('Formato archivio non riconosciuto');
+ clearSpace();sectorMode=id;
+ activeSpace={user:session.user.id,company:company.id,sector:id,query,rev:Number(item?.revision||0),initial:item?.payload||null};
+ notify('');document.body.classList.add('inSpace');
+ root.innerHTML='<div class="syncBar"><button data-action="sector:hub" class="light">‹ Settori</button><span id="syncText" role="status">Apertura…</span><button hidden id="redo">Riprova</button><button hidden id="exportCopy">Salva copia</button><button hidden id="reloadCopy">Ricarica</button><button class="light" data-action="logout">Esci</button></div><iframe title="Spazio personale" id="module"></iframe>';
+ $('redo').onclick=()=>flushSpace(activeSpace);
+ $('reloadCopy').onclick=()=>launchSector(id).catch(()=>alert('Ricaricamento non riuscito.'));
+ $('exportCopy').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(activeSpace.pending)],{type:'application/json'}));a.download='nala-'+id+'-copia.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+ $('module').src=(id==='education'?'education':'eventi-app')+'.html?account=1&v=2';
+ }finally{loadingSpace=false;busy=false}
+}
+window.addEventListener('beforeunload',event=>{if(activeSpace?.pending){event.preventDefault();event.returnValue=''}});
+window.addEventListener('pageshow',e=>{if(e.persisted&&!demoMode)location.reload()});
+
 initialize().catch(err=>{renderLogin();notify(err.message,true)});
 </script></body></html>
+
