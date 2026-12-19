@@ -9,6 +9,7 @@ body{margin:0}main{padding:20px 15px calc(105px + env(safe-area-inset-bottom))}h
 .listTitle{font-size:17px;margin:21px 0 11px}.item{display:flex;gap:13px;text-align:left;background:white;color:inherit;width:100%;border:1px solid var(--line);align-items:center;margin-bottom:10px;padding:16px;border-radius:17px;overflow-wrap:anywhere}.item:after{content:'›';font-size:22px;color:#877ca0;margin-left:auto}.item>span{display:grid;gap:3px;min-width:0}.item strong{font-size:16px}.item small{font-weight:450;font-size:13px}.item .stripe{width:5px;align-self:stretch;border-radius:8px;flex-shrink:0}.item .hour{flex-shrink:0;align-self:center}.hour small{font-size:12px}.empty{text-align:center;padding:24px 12px}.empty p{color:#665e79;font-size:14px}.empty h2{margin-bottom:6px}.quiet{display:block;color:#716780;font-size:12px;line-height:1.5;margin:20px 4px}.danger{background:#ffedef;color:#9e394c}.pale{background:#eee9fc}.wrap{flex-wrap:wrap}.wrap button{flex:1 1 auto}.fit{width:100%}.weekday{width:100%;display:flex;align-items:center;justify-content:space-between;color:#44365f;background:none;padding:7px 4px}.weekday span{color:#7257af;font-weight:500}.daygroup{border-bottom:1px solid var(--line);padding:3px 0}.daygroup:last-child{border:0}.muted{color:#6b627b;font-size:14px}form label{display:block;font-size:14px;font-weight:600;margin:0 0 14px}input,select,textarea{box-sizing:border-box;font:400 16px system-ui;color:inherit;display:block;width:100%;min-width:0;min-height:46px;background:#fff;border:1px solid #d6cfe5;border-radius:11px;padding:10px;margin-top:6px}textarea{resize:vertical;min-height:82px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}fieldset{border:0;padding:0;margin:0 0 16px}legend{font-size:14px;font-weight:600;margin-bottom:8px}.swatch{display:inline-block;margin:0 8px 0 0;cursor:pointer}.swatch input{appearance:none;min-height:0;width:33px;height:33px;padding:0;border:3px solid white;margin:4px;border-radius:50%}.swatch input:checked{outline:2px solid #49385d}dialog{border:none;padding:0;width:min(540px,100%);max-width:100%;border-radius:23px;background:white;color:inherit;max-height:92dvh}dialog::backdrop{background:#27184360}body:has(dialog[open]){overflow:hidden}dialog .heading{position:sticky;top:0;padding:12px 18px 7px;background:white;border-bottom:1px solid var(--line);z-index:1}dialog h2{margin:0}dialog form{padding:16px 18px calc(20px + env(safe-area-inset-bottom))}dialog .save{position:sticky;bottom:0;background:white;padding:10px 0}dialog .save button{width:100%}.note{white-space:pre-wrap;overflow-wrap:anywhere}.note p{margin-bottom:15px}.note h2{color:var(--purple);font-size:15px;margin-bottom:4px}.tag{border-radius:12px;padding:5px 9px;background:var(--soft);font-size:13px;color:var(--purple)}#warn{background:#fff1df;color:#813000;padding:12px;border-radius:12px;margin:0 0 14px}.titleBlock{overflow-wrap:anywhere}.titleBlock h1{margin:8px 0 12px}.hero h1{margin-bottom:8px}#library .seg{position:relative}#library .hero:after{pointer-events:none}
 @media(max-width:600px){dialog{margin:auto 0 0;width:100%;border-radius:23px 23px 0 0}.month button{padding:4px 7px}.bar b{font-size:16px}.bar a{font-size:12px}.bar{gap:3px}.toolbar h1{font-size:25px}.two label{min-width:0}}
 @media print{#workspace,#warn,#library>.seg,#library>.print,.quiet,dialog{display:none!important}main{padding:0}}
+.rank{display:inline-flex;width:fit-content;padding:4px 10px;font-size:13px;font-weight:600;border-radius:12px;margin:3px 0}.r0{background:#ffefd9;color:#824400}.r1{background:#eee9fc;color:#604295}.r2{background:#e2f1ff;color:#185980}.r3{background:#dff5e9;color:#226347}.counts{padding:5px 0}.picker{display:block;font-size:14px;font-weight:650;margin-bottom:16px}.trail{display:flex;gap:12px;flex-wrap:wrap}.trail div{display:grid}.note h3{margin:10px 0}.registerLink{margin-bottom:20px}.heading h2{overflow-wrap:anywhere}#batchWarn,#duplicateCode{color:#943049}#editor label{overflow-wrap:anywhere}
 </style></head>
 <body><header><div class="bar"><b>Nala <span>Education</span></b><a href="app.html">Cambia settore</a></div></header>
 <main><div role="alert" id="warn" hidden>Salvataggio non disponibile. Le modifiche resteranno solo in questa sessione.</div><div id="workspace"></div><div id="library" hidden><div class="hero"><small>Inglese · Lezione demo</small><h1 lang="en">Animals</h1><p>6–8 anni　·　A1　·　45 minuti</p></div>
@@ -59,9 +60,77 @@ function agenda(){
  if(!db.plans.length)out+=button('<span><strong>🐾 Animals · Inglese A1</strong><small>Prova la lezione di 45 minuti con giochi e schede</small></span>','library','item pale');
  return out
 }
+let inRegister=false,pupilId='',topic='';
+const levels=['Da ripassare','Con aiuto','In autonomia','Con sicurezza'];
+const pupils=()=>group(selected)?.pupils||[],who=()=>pupils().find(s=>s.id===pupilId);
+const norm=s=>s.trim().replace(/\s+/g,' ').toLocaleLowerCase('it');
+const historyOf=(s,t='')=>s.logs.filter(r=>!t||norm(r.title)===norm(t)).sort((a,b)=>b.date.localeCompare(a.date)||b.stamp-a.stamp);
+const topics=rows=>[...new Map(rows.flatMap(s=>s.logs.map(r=>[norm(r.title),r.title]))).values()].sort((a,b)=>a.localeCompare(b,'it'));
+const stampDate=d=>fmt(d,{day:'numeric',month:'short',year:'numeric'});
+const badge=n=>'<span class="rank r'+Number(n)+'">'+levels[n]+'</span>';
+const privacyText='Usa solo codici e osservazioni di fantasia. I dati restano su questo browser senza accesso protetto.';
+function topicPicker(rows){
+ const list=topics(rows);if(!list.includes(topic))topic='';
+ return list.length?'<label class="picker">Obiettivo<select id="skill"><option value="">Tutti gli obiettivi</option>'+list.map(t=>'<option '+(topic===t?'selected':'')+'>'+safe(t)+'</option>').join('')+'</select></label>':''
+}
+function registerPage(g){
+ const s=who(),rows=pupils();
+ const top=button(s?'‹ Registro della classe':'‹ Torna alla classe',s?'roster':'leaveReg','link')+'<article class="titleBlock"><span class="tag">'+safe(g.title)+'</span><h1>'+safe(s?s.title:'Registro dei progressi')+'</h1>';
+ if(!s){
+ const picker=topicPicker(rows),last=rows.map(p=>historyOf(p,topic)[0]);
+ const summary=topic?'<article><h2>Ultima osservazione per alunno</h2>'+levels.map((label,i)=>'<div class="row counts">'+badge(i)+'<b>'+last.filter(r=>r&&Number(r.level)===i).length+'</b></div>').join('')+'<div class="row counts">Da osservare <b>'+last.filter(x=>!x).length+'</b></div></article>':'';
+ return top+'<p class="muted">'+privacyText+'</p><div class="row wrap">'+button('+ Alunni','addStudents')+(rows.length?button('Valuta la classe','batch','soft'):'')+'</div></article>'+picker+summary+(rows.length?'<h2>Alunni · '+rows.length+'</h2>'+rows.map((p,i)=>{
+ const r=last[i];return button('<span><strong>'+safe(p.title)+'</strong>'+(r?'<small>'+stampDate(r.date)+' · '+safe(r.title)+'</small>'+badge(r.level):'<small>Nessuna osservazione</small>')+'</span>','pupil','item',p.id)
+ }).join(''):'<article><h2>Inizia dalla classe</h2><p class="muted">Tocca “+ Alunni” per creare uno o più codici numerati. Potrai osservare un obiettivo per tutta la classe oppure seguire un singolo alunno.</p></article>')
+ }
+ const picker=topicPicker([s]),logs=historyOf(s,topic);
+ const trail=topic&&logs.length>1?'<article><h2>Andamento nel tempo</h2><div class="trail">'+logs.slice(0,5).reverse().map(r=>'<div><small>'+stampDate(r.date)+'</small>'+badge(r.level)+'</div>').join('')+'</div></article>':'';
+ return top+'<div class="row wrap">'+button('+ Osservazione','newLog')+button('Modifica codice','rename','soft')+'</div></article>'+picker+trail+'<h2>Storico</h2>'+(logs.map(r=>'<article class="note"><div class="row wrap"><small>'+stampDate(r.date)+'</small>'+badge(r.level)+'</div><h3>'+safe(r.title)+'</h3>'+(r.lessonName?'<p class="muted">'+safe(r.lessonName)+'</p>':'')+(r.notes?'<p>'+safe(r.notes)+'</p>':'')+(r.next?'<h2>Prossimo passo</h2><p>'+safe(r.next)+'</p>':'')+button('Modifica osservazione','editLog','soft',r.id)+'</article>').join('')||'<p class="muted">Aggiungi la prima osservazione per seguire i progressi nel tempo.</p>')
+}
+function studentForm(s){
+ const rows=pupils();
+ modal(s?'Modifica codice':'Aggiungi alunni','<p class="muted">'+privacyText+'</p>'+field(s?'Codice':'Prefisso dei codici','title',s?.title||'Alunno','text','required maxlength="32"')+(s?button('Elimina alunno','eraseStudent','danger'):field('Quanti alunni aggiungere?','count',1,'number','min="1" max="60" required')+'<p class="muted">Esempio con prefisso Alunno: Alunno 01, Alunno 02…</p>')+'<p id="duplicateCode" role="alert"></p>',s?'Salva codice':'Aggiungi',v=>{
+ const taken=new Set(rows.filter(p=>p!==s).map(p=>norm(p.title)));
+ if(s){if(taken.has(norm(v.title))){$('duplicateCode').textContent='Questo codice è già in uso nella classe.';return false}s.title=v.title}
+ else{let k=1;for(let j=0;j<Number(v.count);j++){let title;do{title=v.title+' '+String(k++).padStart(2,'0')}while(taken.has(norm(title)));rows.push({id:uid(),title,logs:[]})}group(selected).pupils=rows}return true
+ })
+}
+const levelSelect=(name,value,req)=>'<select name="'+name+'" '+(req?'required':'')+'><option value="">'+(req?'Scegli livello':'Non osservato')+'</option>'+levels.map((label,k)=>'<option value="'+k+'" '+(String(value)===String(k)?'selected':'')+'>'+label+'</option>').join('')+'</select>';
+function logForm(batch,r={}){
+ const students=pupils(),s=who(),lessons=sorted().filter(p=>p.group===selected),missing=r.lesson&&!lessons.some(p=>p.id===r.lesson);
+ const lessonField='<label>Lezione (facoltativa)<select name="lesson"><option value="">Nessuna lezione</option>'+(missing?'<option selected value="'+safe(r.lesson)+'">'+safe(r.lessonName)+'</option>':'')+lessons.map(p=>'<option value="'+safe(p.id)+'" '+(p.id===r.lesson?'selected':'')+'>'+safe(p.title)+(p.day?' · '+stampDate(p.day):'')+'</option>').join('')+'</select></label>';
+ const scope=batch?'<p class="muted">Seleziona un livello per ogni alunno osservato. Gli altri resteranno invariati.</p>'+students.map((p,i)=>'<label>'+safe(p.title)+levelSelect('level'+i,null,false)+'</label>').join('')+'<p id="batchWarn" role="alert"></p>':'<label>Livello'+levelSelect('level',r.level,true)+'</label>'+area('Osservazioni','notes',r.notes,'Es. Riconosce gli animali dalle immagini')+area('Prossimo passo','next',r.next,'Es. Ripassare le parole con le carte')+(r.id?button('Elimina osservazione','eraseLog','danger',r.id):'');
+ modal(batch?'Osservazione di classe':safe(s.title),field('Data','date',r.date||today(),'date','required max="'+today()+'" min="1900-01-01"')+field('Obiettivo','title',r.title||topic,'text','required list="objectives" maxlength="120" placeholder="Es. Comprensione orale"')+'<datalist id="objectives">'+topics(students).map(t=>'<option value="'+safe(t)+'"></option>').join('')+'</datalist>'+lessonField+scope,'Salva',v=>{
+ const base={title:v.title,date:v.date,lesson:v.lesson,lessonName:lessons.find(x=>x.id===v.lesson)?.title||(v.lesson?r.lessonName:''),stamp:r.stamp||Date.now()};
+ if(batch){
+ const targets=students.map((p,i)=>[p,v['level'+i]]).filter(([,n])=>n!==''&&n!=null);
+ if(!targets.length){$('batchWarn').textContent='Seleziona almeno un livello.';return false}
+ for(const [p,level] of targets)p.logs.unshift({...base,id:uid(),level});
+ }else{const entry={...base,id:r.id||uid(),notes:v.notes,next:v.next,level:v.level};if(r.id)Object.assign(r,entry);else s.logs.unshift(entry)}
+ topic=v.title;return true
+ })
+}
+function regAction(act,key){
+ switch(act){
+ case 'roster':inRegister=true;pupilId='';topic='';break;
+ case 'leaveReg':inRegister=false;break;
+ case 'pupil':pupilId=key;break;
+ case 'addStudents':studentForm();return true;
+ case 'rename':studentForm(who());return true;
+ case 'newLog':logForm(false);return true;
+ case 'editLog':logForm(false,who().logs.find(x=>x.id===key));return true;
+ case 'batch':logForm(true);return true;
+ case 'eraseStudent':if(!confirm('Eliminare il codice e tutte le sue osservazioni?'))return true;group(selected).pupils=pupils().filter(p=>p.id!==pupilId);pupilId='';$('editor').close();persist();break;
+ case 'eraseLog':if(!confirm('Eliminare questa osservazione?'))return true;who().logs=who().logs.filter(r=>r.id!==key);$('editor').close();persist();break;
+ default:return false
+ }
+ render();return true
+}
+
 function groups(){
  const g=group(selected);
- if(g){let rows=sorted().filter(p=>p.group===g.id);return button('‹ Tutte le classi','backGroups','link')+'<article class="titleBlock"><span class="tag" style="color:white;background:'+color(g)+'">Classe</span><h1>'+safe(g.title)+'</h1><p class="note">'+safe(g.info)+'</p><div class="row wrap">'+newLesson()+button('Modifica classe','groupEdit','soft',g.id)+'</div></article><h2>Lezioni della classe</h2>'+(rows.map(card).join('')||'<p class="muted">Ancora nessuna lezione.</p>')+button('Usa il modello Animals','animals','soft fit')}
+ if(g&&inRegister)return registerPage(g);
+ if(g){let rows=sorted().filter(p=>p.group===g.id);return button('‹ Tutte le classi','backGroups','link')+'<article class="titleBlock"><span class="tag" style="color:white;background:'+color(g)+'">Classe</span><h1>'+safe(g.title)+'</h1><p class="note">'+safe(g.info)+'</p><div class="row wrap">'+newLesson()+button('Modifica classe','groupEdit','soft',g.id)+'</div></article>'+button('<span><strong>Registro dei progressi</strong><small>Alunni: '+pupils().length+' · Obiettivi e osservazioni</small></span>','roster','item pale registerLink')+'<h2>Lezioni della classe</h2>'+(rows.map(card).join('')||'<p class="muted">Ancora nessuna lezione.</p>')+button('Usa il modello Animals','animals','soft fit')}
  return head('Classi',button('+ Classe','groupNew'))+(db.groups.map(g=>button('<i class="stripe" style="background:'+color(g)+'"></i><span><strong>'+safe(g.title)+'</strong><small>'+safe(g.info||'')+' · Lezioni: '+db.plans.filter(p=>p.group===g.id).length+'</small></span>','group','item',g.id)).join('')||blank('Crea la prima classe','Puoi chiamarla “2ª B · Inglese” o “Corso del sabato”.',button('Crea classe','groupNew','soft')))
 }
 function options(v,first){return '<option value="">'+first+'</option>'+db.groups.map(g=>'<option value="'+safe(g.id)+'" '+(g.id===v?'selected':'')+'>'+safe(g.title)+'</option>').join('')}
@@ -103,11 +172,12 @@ function editPlan(p={}){
  function sync(){const e=f.elements;$('inlineGroup').hidden=e.group.value!=='+';e.newTitle.required=!$('inlineGroup').hidden;e.time.required=!!e.day.value}
  f.onchange=sync;sync()
 }
-document.addEventListener('change',e=>{if(e.target.id==='filter'){filter=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.id==='skill'){topic=e.target.value;render();return}if(e.target.id==='filter'){filter=e.target.value;render()}});
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act],[data-view]');if(!b)return;
  const {act,key}=b.dataset;
- if(b.dataset.view||act==='library'){view=b.dataset.view||'library';selected='';opened='';if(view==='library')show('lesson');render();return}
+ if(regAction(act,key))return;
+ if(b.dataset.view||act==='library'){inRegister=false;pupilId=topic='';view=b.dataset.view||'library';selected='';opened='';if(view==='library')show('lesson');render();return}
  switch(act){
  case 'close':$('editor').close();return;
  case 'prev':case 'next':day=add(day,act==='prev'?-7:7);break;
@@ -117,9 +187,9 @@ document.addEventListener('click',e=>{
  case 'ondate':return editPlan({day:key});
  case 'groupNew':return editGroup();
  case 'groupEdit':return editGroup(group(key));
- case 'group':selected=key;break;
+ case 'group':inRegister=false;selected=key;break;
  case 'backGroups':selected='';break;
- case 'deleteGroup':if(!confirm('Eliminare la classe? Le lezioni resteranno disponibili senza classe.'))return;db.groups=db.groups.filter(g=>g.id!==key);db.plans.forEach(p=>{if(p.group===key)p.group=''});$('editor').close();selected=filter='';persist();break;
+ case 'deleteGroup':if(!confirm('Eliminare la classe e il suo registro, inclusi tutti i codici e le osservazioni? Le lezioni resteranno disponibili senza classe.'))return;db.groups=db.groups.filter(g=>g.id!==key);db.plans.forEach(p=>{if(p.group===key)p.group=''});$('editor').close();selected=filter='';persist();break;
  case 'new':return editPlan();
  case 'animals':return editPlan(animals);
  case 'edit':return editPlan(plan(key));
