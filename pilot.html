@@ -73,7 +73,7 @@ const BASE="https://ckweazflzptmcwaptitw.supabase.co",KEY="sb_publishable_6eXMum
 const $=id=>document.getElementById(id),root=$("root"),esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;"),money=n=>new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"}).format(n),day=v=>v?new Date(v).toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"}):"—",statusNames={draft:"Bozza",sent:"Inviato",accepted:"Accettato",rejected:"Rifiutato"},types=["sopralluogo","appuntamento","richiamo","cantiere"],trades=["Ristrutturazioni","Idraulica","Elettricità","Imbiancatura","Cartongesso","Piastrelle","Parquet","Falegnameria","Serramenti","Altro"];
 let session=null,companies=[],company=null,role="",clients=[],quotes=[],jobs=[],page="home",busy=false,aiText="",demoMode=false,demoTables=null;const APP_URL="https://chrisukit-blip.github.io/Nala360/pilot.html";
 const val=id=>$(id).value.trim(),opt=(value,label,selected)=>'<option value="'+esc(value)+'"'+(String(value)===String(selected)?" selected":"")+'>'+esc(label)+'</option>',field=(id,label,v="",type="text")=>'<label for="'+id+'">'+esc(label)+'</label><input id="'+id+'" type="'+type+'"'+(type==="number"?' step="any"':'')+' value="'+esc(v)+'">',area=(id,label,v="")=>'<label for="'+id+'">'+esc(label)+'</label><textarea id="'+id+'">'+esc(v)+'</textarea>',btn=(label,action,cls="secondary")=>'<button type="button" class="'+cls+'" data-action="'+action+'">'+esc(label)+'</button>';
-function notify(msg,error=false){$("notice").innerHTML=msg?'<div class="msg '+(error?'error':'')+'">'+esc(msg)+'</div>':""}
+function notify(msg,error=false){if(msg)window.scrollTo(0,0);$("notice").innerHTML=msg?'<div class="msg '+(error?'error':'')+'">'+esc(msg)+'</div>':""}
 async function request(path,method="GET",body,auth=true,prefer="return=representation",retry=true){
  if(demoMode)throw Error("La modalità demo non comunica con il server.");if(auth&&!session)throw Error("Accedi per continuare.");
  const headers={"apikey":KEY,"Content-Type":"application/json","Accept":"application/json"};
@@ -87,7 +87,7 @@ async function request(path,method="GET",body,auth=true,prefer="return=represent
  if(session?.user?.id!==before.user.id)throw Error("Sessione cambiata.");return request(path,method,body,auth,prefer,false)
  }
  const raw=await r.text();let data=null;try{data=raw?JSON.parse(raw):null}catch{}
- if(!r.ok){if(r.status===409&&path.includes("nala_workspaces"))throw Error("duplicate key");if(path.includes("/auth/v1/signup")||path.includes("/auth/v1/recover")){const msg=String(data?.msg||data?.message||data?.error_description||data?.error||"");if(r.status===429)throw Error("Troppe richieste email. Riprova più tardi.");if(/not authorized|email.*not.*allowed|email.*sending|smtp|error sending/i.test(msg))throw Error("L’invio email per questo indirizzo non è ancora abilitato. Puoi provare Nala senza account.");}if(path.startsWith("/functions/")&&r.status===502&&data?.status===429)throw Error("OpenAI non disponibile: limite API raggiunto. Usa le domande guidate o riprova dopo la verifica della disponibilità.");throw Error(data?.msg||data?.message||data?.error_description||data?.error||("Errore "+r.status));}return data;
+ if(!r.ok){if(r.status===400&&path.includes("grant_type=password"))throw Error("Email o password non valide, oppure email ancora da confermare.");if(r.status===409&&path.includes("nala_workspaces"))throw Error("duplicate key");if(path.includes("/auth/v1/otp")||path.includes("/auth/v1/signup")||path.includes("/auth/v1/recover")){const msg=String(data?.msg||data?.message||data?.error_description||data?.error||"");if(r.status===429)throw Error("Troppe richieste email. Riprova più tardi.");if(/not authorized|email.*not.*allowed|email.*sending|smtp|error sending/i.test(msg))throw Error("L’invio email per questo indirizzo non è ancora abilitato. Puoi provare Nala senza account.");}if(path.startsWith("/functions/")&&r.status===502&&data?.status===429)throw Error("OpenAI non disponibile: limite API raggiunto. Usa le domande guidate o riprova dopo la verifica della disponibilità.");throw Error(data?.msg||data?.message||data?.error_description||data?.error||("Errore "+r.status));}return data;
 }
 function demoDb(table,query="",method="GET",body,prefer){
  const rows=demoTables?.[table];if(!rows)throw Error("Tabella demo non disponibile.");
@@ -106,12 +106,12 @@ function startDemo(){sectorMode="edilizia";
  company=demoTables.companies[0];return loadCompanies();
 }
 const scope=()=> "company_id=eq."+encodeURIComponent(company.id),canFinance=()=>["owner","admin"].includes(role),byClient=id=>clients.find(x=>x.id===id),total=q=>(q.items||[]).reduce((s,x)=>s+Math.round(Number(x.quantity)*Math.round(Number(x.unit_price)*100)),0)/100,withTax=q=>{const t=total(q),rate=q.details?.vat;return rate===null||rate===undefined||rate===""?t:Math.round(t*(100+Number(rate)))/100},balance=q=>Math.max(0,Math.round((withTax(q)-Number(q.details?.received||0))*100)/100);
-function clearDemo(){clearSpace();role="";sectorMode="hub";demoMode=false;demoTables=null;session=null;company=null;clients=[];quotes=[];jobs=[];companies=[];aiText="";}
+function clearDemo(){membership=null;clearSpace();role="";sectorMode="hub";demoMode=false;demoTables=null;session=null;company=null;clients=[];quotes=[];jobs=[];companies=[];aiText="";}
 function authPanel(mode="login",email=""){
  clearDemo();$("account").textContent="";
  const signup=mode==="signup",recover=mode==="recover";
  const password=signup?field("newPassword","Scegli una password (almeno 12 caratteri)","","password")+field("repeatPassword","Ripeti password","","password"):recover?"":field("password","Password","","password");
- root.innerHTML='<section class="card login"><h1>'+ (signup?"Crea il tuo account":recover?"Recupera password":"Benvenuto in Nala.")+'</h1><p class="muted">'+(signup?"Crea il tuo spazio privato. Verifica la tua email per attivarlo.":recover?"Ti invieremo le istruzioni via email se il servizio è disponibile.":"Un account per Edilizia, Eventi ed Education.")+'</p><form id="'+(signup?"signupForm":recover?"recoverForm":"loginForm")+'">'+field("email","Email",email,"email")+password+'<button type="submit" style="width:100%;margin-top:18px">'+(signup?"Registrati":recover?"Invia istruzioni":"Accedi")+'</button></form><div class="stack" style="margin-top:14px">'+(signup||recover?btn("Torna all’accesso","auth:login"):btn("Crea un account","auth:signup")+btn("Password dimenticata?","auth:recover","light"))+'</div>'+(!signup&&!recover?'<hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><p class="muted">Nessun account necessario. Usa solo dati inventati: le modifiche sono temporanee e non vengono inviate al server.</p><button type="button" class="secondary" style="width:100%" data-action="demo">Prova senza account</button>':'')+'<p class="muted" style="margin-top:14px">Versione pilota. Non utilizzare dati reali di clienti prima della convalida interna.</p></section>';
+ root.innerHTML='<section class="card login"><h1>'+ (signup?"Crea il tuo account":recover?"Recupera password":"Nala 360 Beta")+'</h1><p class="muted">'+(signup?"Crea il tuo spazio privato. Verifica la tua email per attivarlo.":recover?"Ti invieremo le istruzioni via email se il servizio è disponibile.":"Beta famiglia · Accedi con password oppure inserisci solo la tua email e richiedi il link. Al primo accesso serve l’approvazione del gestore.")+'</p><form id="'+(signup?"signupForm":recover?"recoverForm":"loginForm")+'">'+field("email","Email",email,"email")+password+'<button type="submit" style="width:100%;margin-top:18px">'+(signup?"Registrati":recover?"Invia istruzioni":"Accedi")+'</button></form><div class="stack" style="margin-top:14px">'+(signup||recover?btn("Torna all’accesso","auth:login"):btn("Ricevi un link via email","magic","secondary")+btn("Crea un account","auth:signup","light")+btn("Password dimenticata?","auth:recover","light"))+'</div>'+(!signup&&!recover?'<hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><p class="muted">Nessun account necessario. Usa solo dati inventati: le modifiche sono temporanee e non vengono inviate al server.</p><button type="button" class="secondary" style="width:100%" data-action="demo">Prova senza account</button>':'')+'<p class="muted" style="margin-top:14px">Versione pilota. Non utilizzare dati reali di clienti prima della convalida interna.</p></section>';
  const ef=$("email");if(ef){ef.required=true;ef.autocomplete="email"}if($("password")){$("password").required=true;$("password").autocomplete="current-password"}for(const x of ["newPassword","repeatPassword"]){if($(x)){$(x).required=true;$(x).minLength=12;$(x).autocomplete="new-password"}}
 }
 function renderLogin(email=""){authPanel("login",email)}
@@ -119,7 +119,7 @@ function renderPasswordReset(){company=null;clients=[];quotes=[];jobs=[];compani
 function validPassword(){const p=$("newPassword").value;if(p.length<12)throw Error("Usa almeno 12 caratteri.");if(p!==$("repeatPassword").value)throw Error("Le password non coincidono.");return p}
 async function initialize(){
  const p=new URLSearchParams(location.hash.slice(1)),access=p.get("access_token"),refresh=p.get("refresh_token"),type=p.get("type");
- if(access&&["signup","recovery","email"].includes(type)){
+ if(access&&["signup","recovery","email","magiclink","invite"].includes(type)){
   history.replaceState(null,"",APP_URL);session={access_token:access,refresh_token:refresh};
   try{const user=await request("/auth/v1/user","GET");session.user=user;if(type==="recovery")renderPasswordReset();else{page="home";await loadCompanies();notify("Email verificata.")}}
   catch{renderLogin();notify("Link scaduto o non valido. Accedi o richiedi un nuovo link.",true)}return;
@@ -129,11 +129,12 @@ async function initialize(){
  renderLogin();
 }
 async function loadCompanies(){
+ if(!await checkBeta())return;
  companies=await db("companies","select=*&order=created_at.asc");
  if(!companies.length){company=null;renderOnboarding();return}
  company=companies.find(c=>c.id===company?.id)||companies[0];await loadCompany();
 }
-function renderOnboarding(){ $("account").innerHTML=btn("Esci","logout","light");root.innerHTML='<section class="card login"><h1>La tua attività</h1><p>Scegli un nome per il tuo spazio, ad esempio “Le mie classi”.</p><form id="companyForm">'+field("newCompany","Nome attività o spazio personale", "")+'<button type="submit" style="margin-top:15px">Crea attività</button></form></section>'}
+function renderOnboarding(){ $("account").innerHTML=btn("Esci","logout","light");root.innerHTML='<section class="card login"><h1>La tua attività</h1><p>Scegli un nome per il tuo spazio, ad esempio “Le mie classi”.</p><form id="companyForm">'+field("newCompany","Nome attività o spazio personale", "")+'<button type="submit" style="margin-top:15px">Crea spazio</button></form><div style="margin-top:14px">'+managerButton()+'</div></section>'}
 async function loadCompany(){
  const m=await db("company_members",scope()+"&user_id=eq."+encodeURIComponent(session.user.id)+"&select=role"); role=m[0]?.role||"";
  if(!role)throw Error("Non sei membro di questa azienda.");
@@ -200,6 +201,8 @@ function settings(){let d=company.details||{};layout('<section class="card"><h1>
 async function saveRow(table,id,data){if(id){let result=await db(table,scope()+"&id=eq."+encodeURIComponent(id),"PATCH",data);if(!result?.length)throw Error("Modifica non autorizzata o elemento non trovato.");}else await db(table,"","POST",{...data,company_id:company.id}); await loadCompany()}
 async function handleSubmit(e){e.preventDefault(); const f=e.target,id=f.dataset.id||""; if(busy)return;busy=true;let submit=f.querySelector("button[type=submit]");if(submit)submit.disabled=true;notify("");try{
  switch(f.id){
+ case "feedbackForm":{const v=Object.fromEntries(new FormData(f));v.ease=Number(v.ease[0]);v.comment=v.comment.trim();if(!v.comment)throw Error("Scrivi un commento.");await db("beta_feedback","","POST",v,"return=minimal");hub();notify("Grazie, feedback ricevuto.");break}
+
  case "loginForm": if(!val("email")||!$("password").value)throw Error("Inserisci email e password.");session=await request("/auth/v1/token?grant_type=password","POST",{email:val("email"),password:$("password").value},false);page="home";await loadCompanies();break;
  case "signupForm":{const email=val("email"),pw=validPassword();if(!email)throw Error("Inserisci l’email.");const data=await request("/auth/v1/signup?redirect_to="+encodeURIComponent(APP_URL),"POST",{email,password:pw},false);if(data?.access_token){session=data;page="home";await loadCompanies();}else{renderLogin(email);notify("Se l’email è abilitata, riceverai un link di conferma. Aprilo, poi torna in Nala e accedi. Controlla anche lo spam.")}break}
  case "recoverForm":{const email=val("email");if(!email)throw Error("Inserisci l’email.");await request("/auth/v1/recover?redirect_to="+encodeURIComponent(APP_URL),"POST",{email},false);renderLogin(email);notify("Se l’account esiste e l’invio email è abilitato, riceverai un link di recupero.");break}
@@ -216,7 +219,7 @@ document.addEventListener("submit",handleSubmit);
 document.addEventListener("input",e=>{if(e.target.id==="search"){let t=e.target.value.toLowerCase();$("clientEntries").innerHTML=clientEntries(clients.filter(c=>[c.name,c.details?.phone,c.details?.address].some(v=>String(v||"").toLowerCase().includes(t))))}if($("quoteForm")&&(e.target.closest("#lines")||e.target.id==="qvat"))calc()});
 document.addEventListener("change",async e=>{if(e.target.id==="companySelect"&&!busy){busy=true;const next=companies.find(c=>c.id===e.target.value);clearSpace();clients=[];quotes=[];jobs=[];role="";root.innerHTML="";company=next;page="home";sectorMode="hub";try{await loadCompany()}catch(err){renderLogin();notify(err.message,true)}finally{busy=false}}});
 document.addEventListener("click",async e=>{let b=e.target.closest("[data-action]");if(!b||busy)return;let [act,id,client]=b.dataset.action.split(":");notify("");try{
- if(act==="sector"){await launchSector(id)}else if(act==="demo"){if(location.search.includes('all=1')){location.href="app.html"}else await startDemo()}else if(act==="auth"){authPanel(id)}else if(act==="nav"){page=id;if(id==="jobs")allJobs=true;render()}else if(act==="client")clientEdit(id);else if(act==="job")jobEdit(id,client);else if(act==="quote")quoteEdit(id,client);else if(act==="payment")paymentEdit(id);else if(act==="advance")advanceDraft(id);else if(act==="printAdvance")window.print();else if(act==="reminder")reminderDraft(id);else if(act==="copyReminder"){await navigator.clipboard.writeText($("reminderText").value);notify("Testo copiato. Nessun messaggio inviato.");}else if(act==="guided")guided();else if(act==="addLine"){line();calc()}else if(act==="removeLine"){b.closest(".line").remove();calc()}else if(act==="printQuote")printQuote();else if(act==="logout"){if(activeSpace?.saving)return;busy=true;try{if(activeSpace?.pending&&!confirm("Uscire e perdere le modifiche non salvate?"))return;if(demoMode){history.replaceState(null,"",APP_URL);renderLogin();notify("Demo chiusa. Nessun dato dimostrativo è stato conservato.")}else{try{await request("/auth/v1/logout","POST")}finally{session=null;renderLogin();notify("Disconnesso.")}}}finally{busy=false}}
+ if(["magic","feedback","manage","permit","recheck","returnBeta"].includes(act)){await betaAction(act,id,client)}else if(act==="sector"){await launchSector(id)}else if(act==="demo"){if(location.search.includes('all=1')){location.href="app.html"}else await startDemo()}else if(act==="auth"){authPanel(id)}else if(act==="nav"){page=id;if(id==="jobs")allJobs=true;render()}else if(act==="client")clientEdit(id);else if(act==="job")jobEdit(id,client);else if(act==="quote")quoteEdit(id,client);else if(act==="payment")paymentEdit(id);else if(act==="advance")advanceDraft(id);else if(act==="printAdvance")window.print();else if(act==="reminder")reminderDraft(id);else if(act==="copyReminder"){await navigator.clipboard.writeText($("reminderText").value);notify("Testo copiato. Nessun messaggio inviato.");}else if(act==="guided")guided();else if(act==="addLine"){line();calc()}else if(act==="removeLine"){b.closest(".line").remove();calc()}else if(act==="printQuote")printQuote();else if(act==="logout"){if(activeSpace?.saving)return;busy=true;try{if(activeSpace?.pending&&!confirm("Uscire e perdere le modifiche non salvate?"))return;if(demoMode){history.replaceState(null,"",APP_URL);renderLogin();notify("Demo chiusa. Nessun dato dimostrativo è stato conservato.")}else{try{await request("/auth/v1/logout","POST")}finally{session=null;renderLogin();notify("Disconnesso.")}}}finally{busy=false}}
  }catch(err){notify(err.message,true)}});
 let sectorMode='hub',activeSpace=null,loadingSpace=false;
 function clearSpace(){activeSpace=null;document.body.classList.remove('inSpace');$('print').replaceChildren();aiText=''}
@@ -224,7 +227,7 @@ function hub(){
  clearSpace();sectorMode='hub';page='home';notify('');
  $('account').innerHTML=btn("Esci","logout","light");
  root.innerHTML='<section class="card login"><h1>Scegli il tuo settore</h1><p class="muted">Account attivo · '+esc(company.name)+'</p>'+(companies.length>1?'<select class="company-select" id="companySelect" aria-label="Cambia attività">'+companies.map(c=>opt(c.id,c.name,company.id)).join("")+'</select>':'')+
- '<div class="stack">'+btn('Edilizia','sector:edilizia','choice')+(canFinance()?btn('Eventi','sector:eventi','choice rose'):'')+btn('Education','sector:education','choice violet')+'</div><p class="muted" style="margin-top:16px">In Edilizia lavori con la tua attività. Eventi ed Education hanno archivi personali per ogni attività. Le demo restano separate.</p><p class="muted">Versione di prova. Usa dati fittizi, senza informazioni personali di clienti o alunni.</p></section>';
+ '<div class="stack">'+btn('Edilizia','sector:edilizia','choice')+(canFinance()?btn('Eventi','sector:eventi','choice rose'):'')+btn('Education','sector:education','choice violet')+btn('Invia un feedback','feedback','light')+managerButton()+'</div><p class="muted" style="margin-top:16px">In Edilizia lavori con la tua attività. Eventi ed Education hanno archivi personali per ogni attività. Le demo restano separate.</p><p class="muted">Versione di prova. Usa dati fittizi, senza informazioni personali di clienti o alunni.</p></section>';
 }
 function showState(s,message,error=false){
  if(s!==activeSpace)return;
@@ -283,6 +286,48 @@ async function launchSector(id){
 }
 window.addEventListener('beforeunload',event=>{if(activeSpace?.pending){event.preventDefault();event.returnValue=''}});
 window.addEventListener('pageshow',e=>{if(e.persisted&&!demoMode)location.reload()});
+
+let membership=null;
+const myCode=m=>m.code.slice(0,8).toUpperCase();
+const managerButton=()=>!demoMode&&membership?.is_manager?btn('Gestisci la beta','manage','light'):'';
+function betaHeader(){clearSpace();notify('');$('account').innerHTML=btn("Esci","logout","light");window.scrollTo(0,0)}
+function betaBack(){if(company)hub();else renderOnboarding()}
+async function checkBeta(){
+ if(demoMode)return true;
+ const row=await db('beta_members','user_id=eq.'+encodeURIComponent(session.user.id)+'&select=*');
+ membership=row[0];
+ if(!membership)membership=(await db('beta_members','','POST',{user_id:session.user.id}))[0];
+ if(membership.state==='active')return true;
+ betaHeader();const paused=membership.state==='paused';
+ root.innerHTML='<section class="card login"><span class="tag">Nala 360 · Beta</span><h1 style="margin-top:16px">'+(paused?'Accesso in pausa':'Richiesta ricevuta')+'</h1><p>'+(paused?'Contatta chi ti ha invitato per riattivare il tuo accesso.':'Comunica questo codice a chi ti ha invitato. Serve a riconoscere la tua richiesta, non è una password.')+'</p><p class="metric">'+myCode(membership)+'</p>'+btn('Controlla accesso','recheck','')+'</section>';return false
+}
+function feedbackForm(){
+ betaHeader();root.innerHTML='<section class="card login">'+btn('‹ Settori','returnBeta','light')+'<h1 style="margin-top:18px">Come è andata?</h1><p class="muted">Il gestore vedrà il codice '+myCode(membership)+' e le tue risposte. Evita dati personali.</p><form id="feedbackForm">'+[['sector','Dove hai fatto la prova?',['Generale','Edilizia','Eventi','Education']],['kind','Cosa vuoi segnalare?',['Opinione','Problema','Idea']],['ease','Quanto è stato facile?',['1 · Molto difficile','2 · Difficile','3 · Normale','4 · Facile','5 · Molto facile']],['price','Quanto pagheresti al mese?',['Non so','Gratis','5 €','10 €','20 € o più']]].map(([key,title,values])=>'<label>'+title+'<select name="'+key+'" required><option value="">Scegli</option>'+values.map(v=>opt(v,v,'')).join('')+'</select></label>').join('')+'<label>Raccontaci la tua prova<textarea name="comment" required maxlength="1500" placeholder="Cosa stavi facendo? Cosa miglioreresti?"></textarea></label><button type="submit">Invia feedback</button></form></section>'
+}
+async function panel(){
+ if(!membership?.is_manager)return;
+ const [testers,notes]=await Promise.all([db('beta_members','order=joined_at.desc'),db('beta_feedback','order=created_at.desc')]);
+ betaHeader();
+ const members=testers.filter(m=>!m.is_manager),stateNames={pending:'In attesa',active:'Attivo',paused:'In pausa'};
+ root.innerHTML='<section class="card" style="max-width:680px;margin:auto"><div class="row spread">'+btn('‹ Indietro','returnBeta','light')+btn('Aggiorna','manage','secondary')+'</div><h1 style="margin-top:16px">Beta famiglia</h1><p class="muted">Approva solo i codici comunicati direttamente dai tuoi tester. La sospensione blocca le nuove richieste ai dati online, senza cancellarli.</p><h2>Tester · '+members.length+'</h2>'+ (members.map(m=>'<div class="entry row spread"><strong>'+myCode(m)+'</strong><span class="tag">'+stateNames[m.state]+'</span>'+btn(m.state==='active'?'Sospendi':m.state==='paused'?'Riattiva':'Approva','permit:'+m.user_id+':'+(m.state==='active'?'paused':'active'),m.state==='active'?'light':'')+'</div>').join('')||'<p class="muted">Nessuna richiesta.</p>')+'<h2 style="margin-top:24px">Feedback · '+notes.length+'</h2>'+ (notes.map(n=>'<article class="entry"><strong>'+esc(n.sector)+' · '+esc(n.kind)+'</strong><p class="muted">'+esc(testers.find(m=>m.user_id===n.user_id)?.code.slice(0,8).toUpperCase())+' · '+new Date(n.created_at).toLocaleDateString('it-IT')+' · Facilità '+Number(n.ease)+'/5 · '+esc(n.price)+'</p><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(n.comment)+'</p></article>').join('')||'<p class="muted">Nessun feedback ricevuto.</p>')+'</section>'
+}
+async function betaAction(act,id,state){
+ busy=true;
+ try{
+ if(act==='magic'){
+ const input=$('email');if(!input.value.trim()||!input.reportValidity()){input.focus();throw Error('Inserisci la tua email.')}
+ const email=input.value.trim();
+ await request('/auth/v1/otp?redirect_to='+encodeURIComponent(APP_URL),'POST',{email,create_user:true},false);
+ notify('Richiesta inviata. Controlla la posta e lo spam. Apri il link nello stesso browser. Non inoltrarlo.');
+ }else if(act==='feedback')feedbackForm();
+ else if(act==='manage')await panel();
+ else if(act==='permit'&&membership?.is_manager){
+ if(!confirm(state==='active'?'Consentire a questo tester di usare la beta?':'Sospendere questo tester?'))return;
+ const rows=await db('beta_members','user_id=eq.'+encodeURIComponent(id),'PATCH',{state});if(rows.length!==1)throw Error('Stato non aggiornato.');await panel()
+ }else if(act==='recheck')await loadCompanies();
+ else if(act==='returnBeta')betaBack()
+ }finally{busy=false}
+}
 
 initialize().catch(err=>{renderLogin();notify(err.message,true)});
 </script></body></html>
