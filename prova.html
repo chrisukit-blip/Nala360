@@ -7,7 +7,7 @@ h1{margin-bottom:9px}main{align-content:start}p{text-align:left;font-size:15px;c
 </style></head>
 <body><main><div class="brand"><div class="mark">N</div><div>Nala<span>360</span></div></div><h1>Scegli cosa provare</h1><p>Entra senza account e usa solo dati inventati. Quando hai finito, torna qui per lasciare un parere.</p><a href="#edilizia"><div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 38h38v-5H5zM8 33v-3q0-12 12-15m8 0q12 3 12 15v3M20 24V12h8v12M14 30h20M12 14l-3-4m27 4 3-4M24 7V3"/></svg></div><div><strong>Edilizia</strong><small>Prepara un preventivo per tinteggiare una stanza.</small></div></a>
 <a class="pink" href="#eventi"><div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 25h34v17H7zM5 19h38v6H5zM20 19h8v23h-8zM24 19C-6 18 17-9 24 19ZM24 19C54 18 31-9 24 19ZM6 7v6M3 10h6M41 3v6M38 6h6"/></svg></div><div><strong>Eventi</strong><small>Fissa un incontro con un cliente per una festa.</small></div></a>
-<a class="edu" href="#education"><div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 13Q15 7 5 10V36Q15 33 24 39Q33 33 43 36V10Q33 7 24 13V39M10 17L18 19M10 23L18 25M30 19L38 17M30 25L38 23"/></svg></div><div><strong>Education</strong><small>Crea una classe e pianifica una lezione sugli animali.</small></div></a>
+<a class="edu" href="#education"><div class="art"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 13Q15 7 5 10V36Q15 33 24 39Q33 33 43 36V10Q33 7 24 13V39M10 17L18 19M10 23L18 25M30 19L38 17M30 25L38 23"/></svg></div><div><strong>Education</strong><small>Crea una classe e pianifica una lezione a tua scelta.</small></div></a>
 
 <small>Edilizia si azzera quando esci. Eventi ed Education salvano le prove in questo browser, anche se il dispositivo è condiviso.</small><br>
 <details id="opinion"><summary>Com’è andata?</summary><label>Settore<select id="sector"><option>Edilizia</option><option>Eventi</option><option>Education</option></select></label>
@@ -20,7 +20,7 @@ const $=s=>document.querySelector(s), frame=$('iframe');
 const demos=new Map([
 ['edilizia',['Edilizia','pilot.html?demo=1','Apri Preventivi e prova 20 m² a 10 € al m² usando un cliente demo.']],
 ['eventi',['Eventi','eventi-app.html','In Agenda scegli un giorno e aggiungi un incontro con un cliente.']],
-['education',['Education','education.html','In Classi crea “Tigri”, poi prepara la lezione “Animals”.']]]);
+['education',['Education','education.html','In Classi crea “2ª B”, poi tocca + Lezione e scegli tu la materia.']]]);
 function show(){
  const key=location.hash.slice(1), demo=demos.get(key);
  $('main').hidden=!!demo;$('section').hidden=!demo;
