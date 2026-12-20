@@ -10,9 +10,9 @@ body{margin:0}main{padding:20px 15px calc(105px + env(safe-area-inset-bottom))}h
 @media(max-width:600px){dialog{margin:auto 0 0;width:100%;border-radius:23px 23px 0 0}.month button{padding:4px 7px}.bar b{font-size:16px}.bar a{font-size:12px}.bar{gap:3px}.toolbar h1{font-size:25px}.two label{min-width:0}}
 @media print{#workspace,#warn,#library>.seg,#library>.print,.quiet,dialog{display:none!important}main{padding:0}}
 .rank{display:inline-flex;width:fit-content;padding:4px 10px;font-size:13px;font-weight:600;border-radius:12px;margin:3px 0}.r0{background:#ffefd9;color:#824400}.r1{background:#eee9fc;color:#604295}.r2{background:#e2f1ff;color:#185980}.r3{background:#dff5e9;color:#226347}.counts{padding:5px 0}.picker{display:block;font-size:14px;font-weight:650;margin-bottom:16px}.trail{display:flex;gap:12px;flex-wrap:wrap}.trail div{display:grid}.note h3{margin:10px 0}.registerLink{margin-bottom:20px}.heading h2{overflow-wrap:anywhere}#batchWarn,#duplicateCode{color:#943049}#editor label{overflow-wrap:anywhere}
-</style></head>
-<body><header><div class="bar"><b>Nala <span>Education</span></b><a href="app.html">Cambia settore</a></div></header>
-<main><div role="alert" id="warn" hidden>Salvataggio non disponibile. Le modifiche resteranno solo in questa sessione.</div><div id="workspace"></div><div id="library" hidden><div class="hero"><small>Inglese · Lezione demo</small><h1 lang="en">Animals</h1><p>6–8 anni　·　A1　·　45 minuti</p></div>
+</style><style>.gridMonth{text-align:center}.gridMonth small{padding:6px}#handout{display:none;white-space:pre-wrap;overflow-wrap:anywhere}@media print{.noPrint,body.printingSheet main{display:none!important}body.printingSheet #handout{display:block;color:black}}</style></head>
+<body><div id="handout"></div><header><div class="bar"><b>Nala <span>Education</span></b><a href="app.html">Cambia settore</a></div></header>
+<main><div role="alert" id="warn" hidden>Salvataggio non disponibile. Le modifiche resteranno solo in questa sessione.</div><div id="workspace"></div><div id="library" hidden><button class="link noPrint" data-view="library">‹ Materiali</button><div class="hero"><small>Inglese · Lezione demo</small><h1 lang="en">Animals</h1><p>6–8 anni　·　A1　·　45 minuti</p></div>
 <div class="seg"><button data-tab="lesson" aria-pressed="true">Lezione</button><button data-tab="play" aria-pressed="false">Giochi</button><button data-tab="paper" aria-pressed="false">Schede</button></div><section id="lesson"><button class="print" style="margin-bottom:14px" data-act="animals">Usa questa lezione per una classe</button><article><h2>Obiettivo di oggi</h2><p>Riconoscere sei animali e rispondere a <i>What is it?</i> con una frase come <i>It's a rabbit.</i></p><p class="hint">Prepara le carte ritagliabili, una scheda per bambino e matite colorate.</p></article>
 <article><h2>Piano della lezione</h2>
 <details open><summary><span>0–5 min</span>Indovina il verso</summary><p>Fai «meow» e chiedi <i>What is it?</i> Accogli anche le risposte in italiano, mostra la carta e ripeti insieme alla classe <i>It's a cat.</i> Prova poi con il cane.</p></details>
@@ -51,20 +51,32 @@ const KEY='nala-education-planner-v1',palette=['#7954bd','#3379c2','#278676','#b
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID(),iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),today=()=>iso(new Date()),date=d=>new Date(d+'T12:00:00'),add=(d,n)=>{let x=date(d);x.setDate(x.getDate()+n);return iso(x)},monday=d=>add(d,-((date(d).getDay()+6)%7)),fmt=(d,opts={weekday:'long',day:'numeric',month:'long'})=>date(d).toLocaleDateString('it-IT',opts),cap=s=>s[0].toUpperCase()+s.slice(1);
 if(cloud){document.querySelector('.bar a').hidden=true;document.querySelector('.quiet').textContent='Archivio personale online · Usa solo dati di fantasia, senza informazioni personali degli alunni.'}
-let db={groups:[],plans:[]},view='agenda',day=today(),week=false,selected='',filter='',opened='',previous='',storageOK=true;
+let db={groups:[],plans:[]},view='agenda',day=today(),week=false,monthly=false,selected='',filter='',opened='',previous='',storageOK=true;
 function warn(){storageOK=false;$('warn').hidden=false}
 try{const data=cloud?cloud.initial:JSON.parse(localStorage.getItem(KEY));if(data){if(!Array.isArray(data.groups)||!Array.isArray(data.plans))throw Error();db=data}}catch{warn()}
 function persist(){if(cloud){cloud.save(db);return}if(storageOK)try{localStorage.setItem(KEY,JSON.stringify(db))}catch{warn()}}
 const group=id=>db.groups.find(g=>g.id===id),plan=id=>db.plans.find(p=>p.id===id),color=g=>palette[g?.color]||palette[0],sorted=()=>db.plans.slice().sort((a,b)=>((a.day||'9999')+a.time).localeCompare((b.day||'9999')+b.time)),on=d=>sorted().filter(p=>p.day===d);
 const button=(txt,act,cl='',key='')=>'<button type="button" class="'+cl+'" data-act="'+act+'" data-key="'+safe(key)+'">'+txt+'</button>',head=(title,extra='')=>'<div class="row toolbar"><h1>'+safe(title)+'</h1>'+extra+'</div>',newLesson=()=>button('+ Lezione','new'),blank=(title,txt,action)=>'<article class="empty"><h2>'+title+'</h2><p>'+txt+'</p>'+action+'</article>';
-function card(p){const g=group(p.group);return button('<i class="stripe" style="background:'+color(g)+'"></i>'+(p.time&&p.day?'<span class="hour">'+safe(p.time)+'<small>'+safe(p.duration)+' min</small></span>':'')+'<span><strong>'+(p.done?'✓ ':'')+safe(p.title)+'</strong><small>'+safe(g?.title||'Senza classe')+' · '+(p.day?fmt(p.day,{day:'numeric',month:'short',year:'numeric'}):'Da programmare')+'</small></span>','open','item',p.id)}
+function card(p){const g=group(p.group);return button('<i class="stripe" style="background:'+color(g)+'"></i>'+(p.time&&p.day?'<span class="hour">'+safe(p.time)+'<small>'+safe(p.duration)+' min</small></span>':'')+'<span><strong>'+(p.done?'✓ ':'')+safe(p.title)+'</strong><small>'+(p.subject?safe(p.subject)+' · ':'')+safe(g?.title||'Senza classe')+' · '+(p.day?fmt(p.day,{day:'numeric',month:'short',year:'numeric'}):'Da programmare')+'</small></span>','open','item',p.id)}
+function shiftMonth(value,n){
+ const x=date(value.slice(0,7)+'-01');x.setMonth(x.getMonth()+n);return iso(x)
+}
+function monthGrid(){
+ const start=day.slice(0,7)+'-01',count=date(add(shiftMonth(day,1),-1)).getDate();
+ const occupied=new Set(db.plans.map(p=>p.day));
+ return '<article class="calendar"><div class="row month"><strong>'+fmt(day,{month:'long',year:'numeric'})+'</strong>'+button('Oggi','today','soft')+'<button data-act="prev" data-step aria-label="Mese precedente">‹</button><button data-act="next" data-step aria-label="Mese successivo">›</button></div><div class="days gridMonth">'+
+ ['L','M','M','G','V','S','D'].map(x=>'<small>'+x+'</small>').join('')+
+ Array.from({length:count},(_,n)=>{
+  const d=add(start,n),has=occupied.has(d);
+  return '<button '+(n?'':'style="grid-column:'+((date(start).getDay()+6)%7+1)+'"')+' class="'+(d===today()?'now':'')+'" data-act="day" data-key="'+d+'" aria-label="'+fmt(d)+(has?', con lezioni':'')+'" aria-pressed="'+(d===day)+'"><b>'+(n+1)+'</b><i style="visibility:'+(has?'visible':'hidden')+'"></i></button>'
+ }).join('')+'</div></article>'
+}
 function agenda(){
  const days=Array.from({length:7},(_,k)=>add(monday(day),k)),rows=on(day);
- let out=head('Agenda',newLesson())+'<div class="seg">'+['Giorno','Settimana'].map((t,k)=>'<button data-act="mode" data-key="'+k+'" aria-pressed="'+(Boolean(k)===week)+'">'+t+'</button>').join('')+'</div>';
- out+='<article class="calendar"><div class="row month"><strong>'+fmt(day,{month:'long',year:'numeric'})+'</strong>'+button('Oggi','today','soft')+'<button data-act="prev" data-step aria-label="Settimana precedente">‹</button><button data-act="next" data-step aria-label="Settimana successiva">›</button></div><div class="days">'+days.map(d=>'<button class="'+(d===today()?'now':'')+'" data-act="day" data-key="'+d+'" aria-label="'+fmt(d)+'" aria-pressed="'+(d===day)+'">'+cap(fmt(d,{weekday:'short'}))+'<b>'+date(d).getDate()+'</b><i style="visibility:'+(on(d).length?'visible':'hidden')+'"></i></button>').join('')+'</div></article>';
+ let out=head('Agenda',newLesson())+'<div class="seg">'+['Giorno','Settimana','Mese'].map((t,k)=>'<button data-act="mode" data-key="'+k+'" aria-pressed="'+(k===(monthly?2:week?1:0))+'">'+t+'</button>').join('')+'</div>';
+ if(monthly)out+=monthGrid();else out+='<article class="calendar"><div class="row month"><strong>'+fmt(day,{month:'long',year:'numeric'})+'</strong>'+button('Oggi','today','soft')+'<button data-act="prev" data-step aria-label="Settimana precedente">‹</button><button data-act="next" data-step aria-label="Settimana successiva">›</button></div><div class="days">'+days.map(d=>'<button class="'+(d===today()?'now':'')+'" data-act="day" data-key="'+d+'" aria-label="'+fmt(d)+'" aria-pressed="'+(d===day)+'">'+cap(fmt(d,{weekday:'short'}))+'<b>'+date(d).getDate()+'</b><i style="visibility:'+(on(d).length?'visible':'hidden')+'"></i></button>').join('')+'</div></article>';
  if(week)out+='<article>'+days.map(d=>'<div class="daygroup">'+button(cap(fmt(d,{weekday:'long',day:'numeric',month:'short'}))+'<span>+ Lezione</span>','ondate','weekday',d)+on(d).map(card).join('')+'</div>').join('')+'</article>';
  else out+='<h2 class="listTitle">'+cap(fmt(day))+'</h2>'+(rows.map(card).join('')||(!db.groups.length?blank('Nessuna lezione in agenda','Dai un nome alla prima classe e scegli il suo colore.',button('+ Crea classe','groupNew')):blank('Giornata libera','Puoi programmare una lezione per questo giorno.',button('Pianifica lezione','new','soft'))));
- if(!db.plans.length)out+=button('<span><strong>🐾 Animals · Inglese A1</strong><small>Prova la lezione di 45 minuti con giochi e schede</small></span>','library','item pale');
  return out
 }
 let inRegister=false,pupilId='',topic='';
@@ -106,7 +118,7 @@ const levelSelect=(name,value,req)=>'<select name="'+name+'" '+(req?'required':'
 function logForm(batch,r={}){
  const students=pupils(),s=who(),lessons=sorted().filter(p=>p.group===selected),missing=r.lesson&&!lessons.some(p=>p.id===r.lesson);
  const lessonField='<label>Lezione (facoltativa)<select name="lesson"><option value="">Nessuna lezione</option>'+(missing?'<option selected value="'+safe(r.lesson)+'">'+safe(r.lessonName)+'</option>':'')+lessons.map(p=>'<option value="'+safe(p.id)+'" '+(p.id===r.lesson?'selected':'')+'>'+safe(p.title)+(p.day?' · '+stampDate(p.day):'')+'</option>').join('')+'</select></label>';
- const scope=batch?'<p class="muted">Seleziona un livello per ogni alunno osservato. Gli altri resteranno invariati.</p>'+students.map((p,i)=>'<label>'+safe(p.title)+levelSelect('level'+i,null,false)+'</label>').join('')+'<p id="batchWarn" role="alert"></p>':'<label>Livello'+levelSelect('level',r.level,true)+'</label>'+area('Osservazioni','notes',r.notes,'Es. Riconosce gli animali dalle immagini')+area('Prossimo passo','next',r.next,'Es. Ripassare le parole con le carte')+(r.id?button('Elimina osservazione','eraseLog','danger',r.id):'');
+ const scope=batch?'<p class="muted">Seleziona un livello per ogni alunno osservato. Gli altri resteranno invariati.</p>'+students.map((p,i)=>'<label>'+safe(p.title)+levelSelect('level'+i,null,false)+'</label>').join('')+'<p id="batchWarn" role="alert"></p>':'<label>Livello'+levelSelect('level',r.level,true)+'</label>'+area('Osservazioni','notes',r.notes,'Es. Spiega il procedimento senza aiuto')+area('Prossimo passo','next',r.next,'Es. Ripassare le parole con le carte')+(r.id?button('Elimina osservazione','eraseLog','danger',r.id):'');
  modal(batch?'Osservazione di classe':safe(s.title),field('Data','date',r.date||today(),'date','required max="'+today()+'" min="1900-01-01"')+field('Obiettivo','title',r.title||topic,'text','required list="objectives" maxlength="120" placeholder="Es. Comprensione orale"')+'<datalist id="objectives">'+topics(students).map(t=>'<option value="'+safe(t)+'"></option>').join('')+'</datalist>'+lessonField+scope,'Salva',v=>{
  const base={title:v.title,date:v.date,lesson:v.lesson,lessonName:lessons.find(x=>x.id===v.lesson)?.title||(v.lesson?r.lessonName:''),stamp:r.stamp||Date.now()};
  if(batch){
@@ -137,21 +149,29 @@ function regAction(act,key){
 function groups(){
  const g=group(selected);
  if(g&&inRegister)return registerPage(g);
- if(g){let rows=sorted().filter(p=>p.group===g.id);return button('‹ Tutte le classi','backGroups','link')+'<article class="titleBlock"><span class="tag" style="color:white;background:'+color(g)+'">Classe</span><h1>'+safe(g.title)+'</h1><p class="note">'+safe(g.info)+'</p><div class="row wrap">'+newLesson()+button('Modifica classe','groupEdit','soft',g.id)+'</div></article>'+button('<span><strong>Registro dei progressi</strong><small>Alunni: '+pupils().length+' · Obiettivi e osservazioni</small></span>','roster','item pale registerLink')+'<h2>Lezioni della classe</h2>'+(rows.map(card).join('')||'<p class="muted">Ancora nessuna lezione.</p>')+button('Usa il modello Animals','animals','soft fit')}
- return head('Classi',button('+ Classe','groupNew'))+(db.groups.map(g=>button('<i class="stripe" style="background:'+color(g)+'"></i><span><strong>'+safe(g.title)+'</strong><small>'+safe(g.info||'')+' · Lezioni: '+db.plans.filter(p=>p.group===g.id).length+'</small></span>','group','item',g.id)).join('')||blank('Crea la prima classe','Puoi chiamarla “2ª B · Inglese” o “Corso del sabato”.',button('Crea classe','groupNew','soft')))
+ if(g){let rows=sorted().filter(p=>p.group===g.id);return button('‹ Tutte le classi','backGroups','link')+'<article class="titleBlock"><span class="tag" style="color:white;background:'+color(g)+'">Classe</span><h1>'+safe(g.title)+'</h1><p class="note">'+safe(g.info)+'</p><div class="row wrap">'+newLesson()+button('Modifica classe','groupEdit','soft',g.id)+'</div></article>'+button('<span><strong>Registro dei progressi</strong><small>Alunni: '+pupils().length+' · Obiettivi e osservazioni</small></span>','roster','item pale registerLink')+'<h2>Lezioni della classe</h2>'+(rows.map(card).join('')||'<p class="muted">Ancora nessuna lezione.</p>')}
+ return head('Classi',button('+ Classe','groupNew'))+(db.groups.map(g=>button('<i class="stripe" style="background:'+color(g)+'"></i><span><strong>'+safe(g.title)+'</strong><small>'+safe(g.info||'')+' · Lezioni: '+db.plans.filter(p=>p.group===g.id).length+'</small></span>','group','item',g.id)).join('')||blank('Crea la prima classe','Puoi chiamarla “2ª B” o “Corso del sabato”.',button('Crea classe','groupNew','soft')))
 }
 function options(v,first){return '<option value="">'+first+'</option>'+db.groups.map(g=>'<option value="'+safe(g.id)+'" '+(g.id===v?'selected':'')+'>'+safe(g.title)+'</option>').join('')}
 function plans(){
  const rows=sorted().filter(p=>!filter||p.group===filter);
- return head('Lezioni',newLesson())+'<select aria-label="Filtra per classe" id="filter">'+options(filter,'Tutte le classi')+'</select><h2 class="listTitle">Da programmare</h2>'+(rows.filter(p=>!p.day).map(card).join('')||'<p class="muted">Nessuna bozza senza data.</p>')+'<h2 class="listTitle">In calendario</h2>'+(rows.filter(p=>p.day).map(card).join('')||'<p class="muted">Nessuna lezione programmata.</p>')+button('Parti dal modello Animals','animals','soft fit')
+ return head('Lezioni',newLesson())+'<select aria-label="Filtra per classe" id="filter">'+options(filter,'Tutte le classi')+'</select><h2 class="listTitle">Da programmare</h2>'+(rows.filter(p=>!p.day).map(card).join('')||'<p class="muted">Nessuna bozza senza data.</p>')+'<h2 class="listTitle">In calendario</h2>'+(rows.filter(p=>p.day).map(card).join('')||'<p class="muted">Nessuna lezione programmata.</p>')
 }
 function detail(p){
- const g=group(p.group);return button('‹ Indietro','back','link')+'<article class="titleBlock"><span class="tag">'+safe(g?.title||'Senza classe')+'</span><h1>'+safe(p.title)+'</h1><p>'+(p.day?cap(fmt(p.day,{day:'numeric',month:'long',year:'numeric'}))+' · '+safe(p.time):'Da programmare')+' · '+safe(p.duration)+' min</p><div class="row wrap">'+button('Modifica','edit','',p.id)+button('Duplica','duplicate','soft',p.id)+button(p.done?'✓ Svolta · Annulla':'Segna come svolta','done','soft',p.id)+'</div></article><article class="note">'+[['Obiettivi','goals'],['Attività e tempi','steps'],['Materiali','tools'],['Compiti e prossimi passi','homework'],['Note dopo la lezione','notes']].map(([label,key])=>p[key]?'<h2>'+label+'</h2><p>'+safe(p[key])+'</p>':'').join('')+(p.animal?button('Apri giochi e schede Animals','library','soft fit'):'')+button('Elimina lezione','delete','link',p.id)+'</article>'
+ const g=group(p.group);return button('‹ Indietro','back','link')+'<article class="titleBlock"><span class="tag">'+(p.subject?safe(p.subject)+' · ':'')+safe(g?.title||'Senza classe')+'</span><h1>'+safe(p.title)+'</h1><p>'+(p.day?cap(fmt(p.day,{day:'numeric',month:'long',year:'numeric'}))+' · '+safe(p.time):'Da programmare')+' · '+safe(p.duration)+' min</p><div class="row wrap">'+button('Modifica','edit','',p.id)+button('Duplica','duplicate','soft',p.id)+button(p.done?'✓ Svolta · Annulla':'Segna come svolta','done','soft',p.id)+'</div></article><article class="note">'+[['Obiettivi','goals'],['Attività e tempi','steps'],['Materiali','tools'],['Compiti e prossimi passi','homework'],['Note dopo la lezione','notes']].map(([label,key])=>p[key]?'<h2>'+label+'</h2><p>'+safe(p[key])+'</p>':'').join('')+(p.tools||p.homework?button('Stampa materiali e compiti','sheet','soft fit',p.id):'')+(p.animal?button('Apri giochi e schede Animals','library','soft fit'):'')+button('Elimina lezione','delete','link',p.id)+'</article>'
+}
+const examples=[
+ {title:'Le frazioni equivalenti',subject:'Matematica',duration:40,goals:'Riconoscere che due frazioni possono indicare la stessa quantità.',steps:'10 min · Piegare due strisce uguali in due e quattro parti. 15 min · Colorare metà della prima e due quarti della seconda, poi sovrapporle. 15 min · Cercare altre coppie equivalenti e motivare le risposte.',tools:'Strisce di carta, matite colorate',homework:'Disegna due rettangoli uguali e mostra perché 1/3 e 2/6 sono equivalenti.'},
+ {title:'Un finale diverso',subject:'Italiano',duration:50,goals:'Scrivere un finale coerente con i personaggi.',steps:'10 min · Leggere un racconto fermandosi prima del finale. 10 min · Raccogliere gli indizi. 20 min · Scrivere un finale in coppia. 10 min · Confrontare le scelte con il testo originale.',tools:'Un racconto breve, fogli e penne',homework:'Scegli un indizio del racconto e spiega come ha influenzato il tuo finale.'}
+];
+function materials(){
+ const rows=sorted().filter(p=>p.tools||p.homework);
+ return head('Materiali',newLesson())+'<h2>Le mie risorse</h2>'+(rows.map(card).join('')||'<article><p>Inserisci materiali o compiti in una lezione. Li ritroverai qui, pronti da stampare.</p></article>')+'<h2>Esempi di lezioni</h2><p class="muted">Scegli un esempio e adattalo alla tua classe.</p>'+examples.map((x,k)=>button('<span><strong>'+x.title+'</strong><small>'+x.subject+' · '+x.duration+' min</small></span>','sample','item',k)).join('')+button('<span><strong>Animals</strong><small>Inglese A1 · 45 min · Giochi e schede</small></span>','library','item')
 }
 function render(){
- $('workspace').hidden=view==='library';$('library').hidden=view!=='library';
- document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
- if(view!=='library')$('workspace').innerHTML=opened&&plan(opened)?detail(plan(opened)):view==='agenda'?agenda():view==='groups'?groups():plans();
+ $('workspace').hidden=view==='example';$('library').hidden=view!=='example';
+ document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===(view==='example'?'library':view))));
+ if(view!=='example')$('workspace').innerHTML=opened&&plan(opened)?detail(plan(opened)):view==='library'?materials():view==='agenda'?agenda():view==='groups'?groups():plans();
  window.scrollTo(0,0)
 }
 const field=(label,key,v='',type='text',extra='')=>'<label>'+label+'<input name="'+key+'" type="'+type+'" value="'+safe(v)+'" '+extra+'></label>',area=(label,key,v,ph='')=>'<label>'+label+'<textarea name="'+key+'" placeholder="'+safe(ph)+'">'+safe(v)+'</textarea></label>';
@@ -161,14 +181,14 @@ function modal(title,html,save,submit){
  d.showModal();d.scrollTop=0;return f
 }
 function editGroup(g={}){
- modal(g.id?'Modifica classe':'Nuova classe',field('Nome della classe','title',g.title,'text','required maxlength="80" placeholder="Es. 3ª A · Inglese"')+field('Materia, livello o aula (facoltativo)','info',g.info,'text','maxlength="110" placeholder="Es. Inglese A1 · Aula 4"')+'<fieldset><legend>Colore in agenda</legend>'+palette.map((c,k)=>'<label class="swatch"><input type="radio" name="color" aria-label="'+names[k]+'" style="background:'+c+'" value="'+k+'" '+(Number(g.color??(db.groups.length%palette.length))===k?'checked':'')+'></label>').join('')+'</fieldset>'+(g.id?button('Elimina classe','deleteGroup','danger',g.id):''),'Salva classe',v=>{
+ modal(g.id?'Modifica classe':'Nuova classe',field('Nome della classe','title',g.title,'text','required maxlength="80" placeholder="Es. 3ª A"')+field('Materia, livello o aula (facoltativo)','info',g.info,'text','maxlength="110" placeholder="Es. Livello base · Aula 4"')+'<fieldset><legend>Colore in agenda</legend>'+palette.map((c,k)=>'<label class="swatch"><input type="radio" name="color" aria-label="'+names[k]+'" style="background:'+c+'" value="'+k+'" '+(Number(g.color??(db.groups.length%palette.length))===k?'checked':'')+'></label>').join('')+'</fieldset>'+(g.id?button('Elimina classe','deleteGroup','danger',g.id):''),'Salva classe',v=>{
  const item={...v,id:g.id||uid()};if(g.id)Object.assign(g,item);else db.groups.push(item);view='groups';selected=item.id;opened='';return true
  })
 }
-const animals={title:'Animals · Inglese A1',duration:45,animal:true,goals:'Riconoscere sei animali e rispondere a “What is it?”',steps:'0–5 min · Indovina il verso\n5–15 min · Scopriamo le parole\n15–25 min · Mimo e quiz\n25–35 min · Lavoro in coppia\n35–42 min · Scheda individuale\n42–45 min · Verifica finale',tools:'Carte degli animali, schede e matite colorate.'};
+const animals={subject:'Inglese',title:'Animals · Inglese A1',duration:45,animal:true,goals:'Riconoscere sei animali e rispondere a “What is it?”',steps:'0–5 min · Indovina il verso\n5–15 min · Scopriamo le parole\n15–25 min · Mimo e quiz\n25–35 min · Lavoro in coppia\n35–42 min · Scheda individuale\n42–45 min · Verifica finale',tools:'Carte degli animali, schede e matite colorate.'};
 function editPlan(p={}){
  const when=p.day??(view==='agenda'?day:''),which=p.group??(view==='groups'?selected:view==='plans'?filter:'');
- const f=modal(p.id?'Modifica lezione':'Nuova lezione',field('Titolo della lezione','title',p.title,'text','required maxlength="120" placeholder="Es. I colori in inglese"')+'<label>Classe<select name="group">'+options(which,'Senza classe')+'<option value="+">＋ Crea una classe</option></select></label><div id="inlineGroup" hidden>'+field('Nome della nuova classe','newTitle','','text','maxlength="80"')+'</div>'+field('Data · lascia vuoto per una bozza','day',when,'date','min="1900-01-01" max="2200-12-31"')+'<div class="two">'+field('Ora di inizio','time',p.time||'09:00','time')+field('Durata (minuti)','duration',p.duration||45,'number','min="1" max="1440" required')+'</div>'+area('Obiettivi','goals',p.goals,'Cosa impareranno?')+area('Attività e tempi','steps',p.steps,'Accoglienza, spiegazione, esercizi, verifica…')+area('Materiali','tools',p.tools)+area('Compiti e prossimi passi','homework',p.homework)+area('Note dopo la lezione','notes',p.notes),'Salva lezione',v=>{
+ const f=modal(p.id?'Modifica lezione':'Nuova lezione',field('Titolo della lezione','title',p.title,'text','required maxlength="120" placeholder="Es. Il ciclo dell’acqua"')+field('Materia (facoltativa)','subject',p.subject,'text','maxlength="80" placeholder="Es. Scienze"')+'<label>Classe<select name="group">'+options(which,'Senza classe')+'<option value="+">＋ Crea una classe</option></select></label><div id="inlineGroup" hidden>'+field('Nome della nuova classe','newTitle','','text','maxlength="80"')+'</div>'+field('Data · lascia vuoto per una bozza','day',when,'date','min="1900-01-01" max="2200-12-31"')+'<div class="two">'+field('Ora di inizio','time',p.time||'09:00','time')+field('Durata (minuti)','duration',p.duration||45,'number','min="1" max="1440" required')+'</div>'+area('Obiettivi','goals',p.goals,'Cosa impareranno?')+area('Attività e tempi','steps',p.steps,'Accoglienza, spiegazione, esercizi, verifica…')+area('Materiali','tools',p.tools)+area('Compiti e prossimi passi','homework',p.homework)+area('Note dopo la lezione','notes',p.notes),'Salva lezione',v=>{
  if(v.group==='+'){if(!v.newTitle.trim()){f.elements.newTitle.focus();return false}}
  const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3)),conflict=v.day&&db.plans.find(x=>x.id!==p.id&&x.day===v.day&&mins(x.time)<mins(v.time)+Number(v.duration)&&mins(v.time)<mins(x.time)+Number(x.duration));
  if(conflict&&!confirm('Questo orario coincide con “'+conflict.title+'”. Salvare comunque?'))return false;
@@ -179,17 +199,18 @@ function editPlan(p={}){
  function sync(){const e=f.elements;$('inlineGroup').hidden=e.group.value!=='+';e.newTitle.required=!$('inlineGroup').hidden;e.time.required=!!e.day.value}
  f.onchange=sync;sync()
 }
+window.onafterprint=()=>document.body.classList.remove('printingSheet');
 document.addEventListener('change',e=>{if(e.target.id==='skill'){topic=e.target.value;render();return}if(e.target.id==='filter'){filter=e.target.value;render()}});
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act],[data-view]');if(!b)return;
  const {act,key}=b.dataset;
  if(regAction(act,key))return;
- if(b.dataset.view||act==='library'){inRegister=false;pupilId=topic='';view=b.dataset.view||'library';selected='';opened='';if(view==='library')show('lesson');render();return}
+ if(b.dataset.view||act==='library'){inRegister=false;pupilId=topic='';view=b.dataset.view||'example';selected='';opened='';if(view==='example')show('lesson');render();return}
  switch(act){
  case 'close':$('editor').close();return;
- case 'prev':case 'next':day=add(day,act==='prev'?-7:7);break;
- case 'today':day=today();week=false;break;
- case 'mode':week=key==='1';break;
+ case 'prev':case 'next':day=monthly?shiftMonth(day,act==='prev'?-1:1):add(day,act==='prev'?-7:7);break;
+ case 'today':day=today();break;
+ case 'mode':monthly=key==='2';week=key==='1';break;
  case 'day':day=key;week=false;break;
  case 'ondate':return editPlan({day:key});
  case 'groupNew':return editGroup();
@@ -198,6 +219,11 @@ document.addEventListener('click',e=>{
  case 'backGroups':selected='';break;
  case 'deleteGroup':if(!confirm('Eliminare la classe e il suo registro, inclusi tutti i codici e le osservazioni? Le lezioni resteranno disponibili senza classe.'))return;db.groups=db.groups.filter(g=>g.id!==key);db.plans.forEach(p=>{if(p.group===key)p.group=''});$('editor').close();selected=filter='';persist();break;
  case 'new':return editPlan();
+ case 'sample':return editPlan(examples[Number(key)]);
+ case 'sheet':{
+ const p=plan(key);
+ $('handout').innerHTML='<h1>'+safe(p.title)+'</h1><p>'+safe(p.subject)+'</p>'+[['Materiali',p.tools],['Compiti e prossimi passi',p.homework]].map(([label,v])=>v?'<h2>'+label+'</h2><p>'+safe(v)+'</p>':'').join('');
+ document.body.classList.add('printingSheet');window.print();return}
  case 'animals':return editPlan(animals);
  case 'edit':return editPlan(plan(key));
  case 'duplicate':return editPlan({...plan(key),id:'',day:'',group:'',notes:'',done:false});
