@@ -166,7 +166,7 @@ const examples=[
 ];
 function materials(){
  const rows=sorted().filter(p=>p.tools||p.homework);
- return head('Materiali',newLesson())+'<h2>Le mie risorse</h2>'+(rows.map(card).join('')||'<article><p>Inserisci materiali o compiti in una lezione. Li ritroverai qui, pronti da stampare.</p></article>')+'<h2>Esempi di lezioni</h2><p class="muted">Scegli un esempio e adattalo alla tua classe.</p>'+examples.map((x,k)=>button('<span><strong>'+x.title+'</strong><small>'+x.subject+' · '+x.duration+' min</small></span>','sample','item',k)).join('')+button('<span><strong>Animals</strong><small>Inglese A1 · 45 min · Giochi e schede</small></span>','library','item')
+ return head('Materiali',newLesson())+(cloud?'':'<a class="item pale" style="text-decoration:none" href="casa.html"><span><strong>Inglese · Scenario Casa</strong><small>Demo per docenti · Capitolo 1 · 8 tappe</small></span></a>')+'<h2>Le mie risorse</h2>'+(rows.map(card).join('')||'<article><p>Inserisci materiali o compiti in una lezione. Li ritroverai qui, pronti da stampare.</p></article>')+'<h2>Esempi di lezioni</h2><p class="muted">Scegli un esempio e adattalo alla tua classe.</p>'+examples.map((x,k)=>button('<span><strong>'+x.title+'</strong><small>'+x.subject+' · '+x.duration+' min</small></span>','sample','item',k)).join('')+button('<span><strong>Animals</strong><small>Inglese A1 · 45 min · Giochi e schede</small></span>','library','item')
 }
 function render(){
  $('workspace').hidden=view==='example';$('library').hidden=view!=='example';
@@ -235,6 +235,16 @@ document.addEventListener('click',e=>{
  render()
 });
 render();
+if(!cloud&&new URLSearchParams(location.search).get('da')==='casa'){
+ try{
+  const draft=JSON.parse(sessionStorage.getItem('nala-casa-plan'));
+  if(draft?.subject==='Inglese'&&typeof draft.title==='string'){
+   editPlan({title:draft.title,subject:'Inglese',day:'',duration:draft.duration,goals:draft.goals,tools:draft.tools,steps:draft.steps});
+   sessionStorage.removeItem('nala-casa-plan');
+   history.replaceState(null,'','education.html')
+  }
+ }catch{ $('warn').hidden=false;$('warn').textContent='Bozza non disponibile. Riapri la tappa da Materiali.' }
+}
 </script></body></html>
 
 
