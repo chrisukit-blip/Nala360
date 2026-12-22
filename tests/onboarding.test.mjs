@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../pilot.html',import.meta.url),'utf8');
+const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const profiles=script.slice(script.indexOf('const professionalProfiles='),script.indexOf('let guideOpen=true;'));
+const steps=script.slice(script.indexOf('function onboardingSteps('),script.indexOf('function onboardingGuide('));
+const {emptyDemoTables,onboardingSteps,professionalProfiles}=new Function(profiles+steps+';return {emptyDemoTables,onboardingSteps,professionalProfiles}')();
+test('blank demo starts without clients, activities, quotes or prices for all profiles',()=>{for(const id of Object.keys(professionalProfiles)){const db=emptyDemoTables(id);for(const table of ['clients','jobs','quotes','company_price_items'])assert.deepEqual(db[table],[]);assert.equal(db.companies[0].details.profession,id);assert.equal(db.companies[0].details.owner,undefined);}});
+test('guide starts with client and completion follows actual records',()=>{const p=professionalProfiles.idraulico;const a=onboardingSteps(p,true,{clients:0,jobs:0,quotes:0});assert.equal(a.length,3);assert.ok(a.every(x=>!x.done));assert.equal(a[1].action,'client:new');const b=onboardingSteps(p,true,{clients:1,jobs:0,quotes:0});assert.equal(b[0].done,true);assert.equal(b[1].action,'job:new');assert.equal(b[2].action,'quote:new');assert.ok(onboardingSteps(p,true,{clients:1,jobs:1,quotes:1}).every(x=>x.done))});
+test('nonfinance members do not see quote step',()=>{assert.equal(onboardingSteps(professionalProfiles.altro,false,{clients:0,jobs:0,quotes:0}).length,2)});
