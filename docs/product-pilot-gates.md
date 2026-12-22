@@ -16,3 +16,9 @@ Scope: trades first; Edil Decor is the initial pilot. The work branch is product
 - Voice, WhatsApp, phone, subscriptions and store publication deferred until core proven and cost/privacy reviewed.
 
 Next: complete guided survey-to-quote flow (measurement entry and missing facts), daily dashboard follow-up, pilot QA, then AI structured proposals with validation and approval. No real customer information in public demo.
+
+## Survey-to-quote increment (22 December 2026)
+- Added structured survey information, rectangular room measures and a save-and-prepare-quote action. Only user-selected measurements are imported, without prices. Internal notes remain separate.
+- Applied additive Supabase migration survey_measurements_quote_link with column-level permissions and a composite FK enforcing tenant, customer and survey type. Transactional test passed before migration and again against the applied schema, with rollback.
+- Node test suite: 36 passed, 0 failed. Mobile browser test could not run because Chromium binary was missing in the execution environment; actual device/UI validation remains a release gate. Photos/private attachments and AI-assisted suggestions are not implemented in this increment.
+- Public main remains unchanged; do not enter real client data before pilot validation.
