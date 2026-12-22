@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../pilot.html',import.meta.url),'utf8');
+const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const section=script.slice(script.indexOf('const guidedQuestions='),script.indexOf('function incompleteQuoteLines()'));
+const {quoteAiPrompt,parseQuoteProposal,demoQuoteProposal,selectedProposalRows}=new Function('trades',section+';return {quoteAiPrompt,parseQuoteProposal,demoQuoteProposal,selectedProposalRows}')(['Idraulica','Altro']);
+const sample={description:'Ristrutturazione bagno',items:[{name:'Posa sanitari',unit:'pz',quantity:99,unit_price:500},{name:'posa SANITARI',unit:'pz'}],questions:['Quanti sanitari?']};
+test('AI prompt contains only selected trade and entered story',()=>{let p=quoteAiPrompt('Idraulica','Sostituire un piatto doccia');assert.match(p,/Sostituire un piatto doccia/);assert.match(p,/Nessun prezzo/);assert.throws(()=>quoteAiPrompt('Idraulica','abc'));assert.throws(()=>quoteAiPrompt('other','Sostituire un piatto doccia'));assert.throws(()=>quoteAiPrompt('Altro','x'.repeat(2201)))});
+test('valid JSON returns unique rows and never accepts prices or quantities',()=>{const p=parseQuoteProposal(JSON.stringify(sample));assert.deepEqual(p.items,[{name:'Posa sanitari',unit:'pz',quantity:'',unit_price:''}]);assert.deepEqual(p.questions,['Quanti sanitari?'])});
+test('accepts fenced JSON without executing anything',()=>assert.equal(parseQuoteProposal('\x60\x60\x60json\n'+JSON.stringify(sample)+'\n\x60\x60\x60').description,sample.description));
+test('malformed, incomplete or excessive responses are rejected',()=>{for(const bad of ['plain text','null',JSON.stringify({...sample,items:[{name:'x',unit:'bad'}]}),JSON.stringify({...sample,questions:[123]}),JSON.stringify({...sample,description:'x'.repeat(701)}),JSON.stringify({...sample,items:Array(16).fill(sample.items[0])})])assert.throws(()=>parseQuoteProposal(bad))});
+test('demo uses trade templates only and never invents prices or quantities',()=>{const p=demoQuoteProposal('Idraulica','Sostituire un piatto doccia');assert.equal(p.description,'Sostituire un piatto doccia');assert.ok(p.items.length>1);assert.ok(p.items.every(i=>i.quantity===''&&i.unit_price===''))});
+test('only selected, nonduplicate rows are returned, never quantities or prices',()=>{const p=parseQuoteProposal(JSON.stringify({...sample,items:[...sample.items,{name:'Posa rubinetto',unit:'pz'}]}));assert.deepEqual(selectedProposalRows(p,[0,1,1,5,-1],['POSA SANITARI']),[{name:'Posa rubinetto',unit:'pz',quantity:'',unit_price:''}]);assert.deepEqual(selectedProposalRows(p,[],[]),[])});
+test('no account fields passed or automatic writes in proposal functions',()=>{const scope=section.slice(section.indexOf('async function prepareQuoteNala'),section.indexOf('function selectedProposalRows'));assert.match(scope,/\{prompt\}/);assert.doesNotMatch(scope,/\bdb\(|saveRow|qclient|qaddress/);assert.match(scope,/session\?\.user\?\.id!==actor/);assert.match(scope,/company\?\.id!==space/)});
