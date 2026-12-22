@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../pilot.html',import.meta.url),'utf8');
+const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const section=script.slice(script.indexOf('const costFields='),script.indexOf('function costCard('));
+const {readCostCents,directCostSummary}=new Function(section+';return {readCostCents,directCostSummary}')();
+test('cost parsing uses integer cents and distinguishes missing from zero',()=>{assert.equal(readCostCents(''),null);assert.equal(readCostCents('0'),0);assert.equal(readCostCents('12,34'),1234);for(const n of ['-2','NaN','1.001','1e20','1000001'])assert.throws(()=>readCostCents(n))});
+const quote=costs=>({items:[{quantity:2.5,unit_price:100}],details:{vat:22,direct_costs:costs}});
+test('margin is earned contract revenue less recorded direct costs, excludes VAT',()=>{assert.deepEqual(directCostSummary(quote({materials:7000,labor:10000,travel:500,other:0})),{revenue:25000,recorded:17500,known:true,complete:true,margin:7500})});
+test('unknown or invalid costs never shown as final margin',()=>{for(const costs of [{},{materials:200},{materials:-10,labor:0,travel:0,other:0}])assert.equal(directCostSummary(quote(costs)).margin,null)});
+test('negative margin is not clamped or hidden',()=>assert.equal(directCostSummary(quote({materials:30000,labor:0,travel:0,other:0})).margin,-5000));
+test('cost saves use financial permission and retain quote details',()=>{assert.match(script,/case "costForm":\{if\(!canFinance\(\)\)/);assert.match(script,/details:\{\.\.\.q.details,direct_costs\}/);assert.match(script,/act==="callback"\)jobEdit\("new",id,"richiamo"\)/)});
