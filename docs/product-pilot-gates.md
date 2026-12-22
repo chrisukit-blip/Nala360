@@ -22,3 +22,8 @@ Next: complete guided survey-to-quote flow (measurement entry and missing facts)
 - Applied additive Supabase migration survey_measurements_quote_link with column-level permissions and a composite FK enforcing tenant, customer and survey type. Transactional test passed before migration and again against the applied schema, with rollback.
 - Node test suite: 36 passed, 0 failed. Mobile browser test could not run because Chromium binary was missing in the execution environment; actual device/UI validation remains a release gate. Photos/private attachments and AI-assisted suggestions are not implemented in this increment.
 - Public main remains unchanged; do not enter real client data before pilot validation.
+
+## Private company price list (22 December 2026)
+- Owners/admins can create, edit, archive and reactivate unit prices; list search and explicit exact-name/unit/trade matching added to quote editor. Existing manually entered prices are never overwritten by matching, and historic quotes keep copied price snapshots. Save a price from a quote line only after user confirmation. Quantities remain manual.
+- Applied company_private_price_list migration; RLS and column grants tested with two active companies and a nonfinancial collaborator. Positive and negative tests passed before/after migration; fixtures rolled back.
+- Node suite: 43 passing, 0 failing. Mobile browser/UI acceptance still outstanding, as is live AI. Public main remains unchanged; no real client or price data entered.
