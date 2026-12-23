@@ -6,7 +6,7 @@ window.NalaToday=(()=>{
  document.addEventListener('click',ev=>{const el=ev.target.closest('[data-oggi]');if(el)actions[+el.dataset.oggi]?.()});
  const action=(fn,cl,content)=>'<button type="button" class="'+cl+'" data-oggi="'+(actions.push(fn)-1)+'">'+content+'</button>';
  const style=document.createElement('style');style.textContent=`
- .nt{--c:#215fae;--t:#e3efff;--ink:#172e4d;--grey:#52657f;--edge:#dde6f2;color:var(--ink);font:16px/1.42 system-ui,sans-serif;max-width:980px;margin:0 auto 22px;overflow-wrap:anywhere;min-width:0}
+ .nt{--c:#2457a5;--t:#eaf3ff;--ink:#0c1b42;--grey:#52647a;--edge:#dce5f2;color:var(--ink);font:16px/1.42 system-ui,sans-serif;max-width:980px;margin:0 auto 22px;overflow-wrap:anywhere;min-width:0}
  .nt.roseDay{--c:#9d426b;--t:#fbe5ee;--ink:#492a3d;--grey:#77586b;--edge:#efdee7}
  .nt.lilacDay{--c:#6641af;--t:#ebe5ff;--ink:#2e2351;--grey:#67597f;--edge:#e5dff2}
  .nt *{box-sizing:border-box}.nt h1,.nt h2,.nt p{padding:0;margin:0;color:inherit;line-height:1.26;letter-spacing:normal}
@@ -44,3 +44,4 @@ window.NalaToday=(()=>{
  }
  return render
 })();
+
