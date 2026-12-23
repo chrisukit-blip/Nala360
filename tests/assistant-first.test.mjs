@@ -27,7 +27,7 @@ test('assistant is first navigation and creates no quote until editor save',()=>
  assert.match(source,/home:assistantHome,today:home/);
  assert.match(source,/if\(s\.step!=="review"/);
  assert.match(source,/quoteEdit\("new",id\)/);
- assert.match(source,/if\(s\.mode==="quote"&&!canFinance\(\)\)/);
+ assert.match(source,/if\(s\.mode==="quote"&&\(!canFinance\(\)\|\|!d\.proposal\)\)/);
  assert.match(source,/function clearDemo\(\)\{resetAssistant/);
 });
 
