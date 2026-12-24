@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const html=readFileSync(new URL('../pilot.html',import.meta.url),'utf8'),s=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const model=s.slice(s.indexOf('function validCalendarDate('),s.indexOf('function secretaryPanel('));
+const costs=s.slice(s.indexOf('const costFields='),s.indexOf('function costCard('));
+const selection=s.slice(s.indexOf('function closeDaySelection('),s.indexOf('async function closeDaySave('));
+const localDay=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const {secretaryModel,closeDaySelection}=new Function('localDay','money',costs+model+selection+';return {secretaryModel,closeDaySelection}')(localDay,n=>String(n));
+const now=new Date(2026,11,24,12),job=(id,offset,completed=false)=>({id,title:id,kind:'sopralluogo',due_at:new Date(2026,11,24+offset,9).toISOString(),completed});
+const quote=(id,status,details)=>({id,client_name:id,status,items:[{quantity:1,unit_price:1000}],details:{vat:0,...details}});
+const jobs=[job('late',-1),job('today',0),job('done',0,true),job('future',1)];
+const qs=[quote('due','accepted',{due:'2026-12-23',direct_costs:{materials:120000}}),quote('unknown','accepted',{vat:null}),quote('waiting','sent',{}),quote('draft','draft',{}),quote('rejected','rejected',{})];
+test('proactive actions prioritize overdue payments and proven cost overruns',()=>{let m=secretaryModel(jobs,qs,true,now);assert.equal(m.actions[0].action,'reminder:due');assert.equal(m.actions[1].action,'cost:due');assert.ok(m.actions.find(x=>x.action==='quote:waiting'));assert.ok(!m.actions.some(x=>x.action==='quote:rejected'));assert.ok(!m.actions.some(x=>x.action==='job:done'));assert.equal(m.openToday,1);assert.equal(m.doneToday,1);assert.equal(m.weekCount,1)});
+test('collaborators cannot see financial priorities; completed and future jobs excluded from close',()=>{let m=secretaryModel(jobs,qs,false,now);assert.ok(m.actions.every(x=>x.kind==='agenda'));assert.deepEqual(m.reviewJobs.map(j=>j.id),['late','today']);assert.throws(()=>closeDaySelection(['future'],m));assert.throws(()=>closeDaySelection(['done'],m));assert.deepEqual(closeDaySelection(['today','today'],m).map(j=>j.id),['today'])});
+test('unknown costs, invalid or missing revenue do not trigger risk claims',()=>{let invalid=quote('bad','accepted',{direct_costs:{materials:100000}});invalid.items=[{quantity:1,unit_price:''}];let q=secretaryModel([], [invalid,quote('blank','accepted',{}),quote('risk','accepted',{direct_costs:{materials:85000}})],true,now);assert.equal(q.actions.filter(a=>a.kind==='costi').length,1);assert.equal(q.actions.find(a=>a.kind==='costi').action,'cost:risk')});
+test('close day only patches confirmed selected jobs with company scope',()=>{const fn=s.slice(s.indexOf('async function closeDaySave('),s.indexOf('const shortDate='));assert.match(fn,/if\(!confirm/);assert.match(fn,/scope\(\).*completed=eq.false/);assert.match(fn,/\{completed:true\}/);assert.doesNotMatch(fn,/quotes.*PATCH/);});
