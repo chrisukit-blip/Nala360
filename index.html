@@ -1,21 +1,158 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nala 360</title><style>
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f4f7f6;color:#193b36}header{background:#193b36;color:white;padding:24px;text-align:center}main{max-width:700px;margin:auto;padding:18px}.card{background:white;padding:20px;margin:14px 0;border-radius:15px;box-shadow:0 2px 9px #0001}button{background:#193b36;color:white;border:0;border-radius:9px;padding:12px 16px;margin:5px 4px 5px 0;cursor:pointer}input,textarea{width:100%;padding:12px;margin:7px 0 14px;border:1px solid #bbb;border-radius:8px;font:inherit}label{font-weight:bold}.hidden{display:none}.voce{border-bottom:1px solid #ddd;padding:12px 0}.totale{font-size:25px;font-weight:bold;text-align:right}small{color:#666}.intestazione{white-space:pre-line;line-height:1.5;border-bottom:1px solid #ddd;padding-bottom:12px}@media print{header,.no-print,#home,#setup,#settings{display:none!important}body{background:white}main{max-width:none}.card{box-shadow:none;margin:0;padding:12px}#edilizia{display:block!important}input,textarea{border:0;padding:4px 0;margin:3px 0 8px;resize:none}.voce button{display:none}}
-</style></head><body><header><h1>Nala 360</h1><p>Il tuo assistente professionale</p></header><main>
-<section id="setup" class="hidden"><div class="card"><h2>Benvenuto nella tua attività</h2><p>Inserisci i dati una volta sola: compariranno automaticamente nei preventivi e nei PDF.</p><div id="setupFields"></div><button onclick="salvaProfilo('setup')">Salva e continua</button><p id="setupMsg" role="status"></p><small>I dati vengono conservati in questo browser, non su un account online.</small></div></section>
+button,summary{font:inherit;font-weight:bold;cursor:pointer}summary{padding:10px 0}header{padding:14px}h1,h2,h3{margin:8px 0}p,small{line-height:1.5}button{min-height:44px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair>*{min-width:0}.voce{border-top:3px solid #d5e7df}.rimuovi{background:#fff1ec;color:#883618}#check,#feedback{white-space:pre-line;color:#864411}#paper{display:none}#paper div{white-space:pre-wrap;overflow-wrap:anywhere;break-inside:avoid;padding:12px 0;border-bottom:1px solid #ddd}#paper strong{float:right}#paper{line-height:1.5}#mic{background:#006c5f}
+@media print{body main #edilizia{display:none!important}#paper{display:block}main{padding:0}}
+</style></head><body><header><h1>Nala 360</h1><p>Sopralluoghi e preventivi · 2.0</p></header><main>
+<section id="setup" class="hidden"><div class="card"><h2>Configura la tua attività</h2><p>Per iniziare basta il nome della ditta o del titolare. I dati inseriti compariranno nei preventivi.</p><div id="setupFields"></div><button onclick="salvaProfilo('setup')">Salva e continua</button><p id="setupMsg" role="status"></p><small>I dati vengono conservati in questo browser, non su un account online.</small></div></section>
 <section id="home" class="hidden"><div class="no-print"><button onclick="mostra('settings')">⚙ Impostazioni attività</button></div><h2>Scegli il tuo settore</h2><div class="card"><h3>🏗️ Edilizia</h3><button onclick="apriEdilizia()">Entra</button></div><div class="card"><h3>🎉 Eventi</h3><p>Modulo in preparazione</p></div><div class="card"><h3>📚 Education</h3><p>Modulo in preparazione</p></div></section>
 <section id="settings" class="hidden"><div class="card"><h2>Dati della mia attività</h2><div id="settingsFields"></div><button onclick="salvaProfilo('settings')">Salva modifiche</button><button onclick="mostra('home')">Indietro</button><p id="settingsMsg" role="status"></p></div></section>
-<section id="edilizia" class="hidden"><div class="no-print"><button onclick="mostra('home')">← Indietro</button><button onclick="mostra('settings')">⚙ Dati attività</button></div><div class="card"><div id="intestazione" class="intestazione"></div><h2>Preventivo Edilizia</h2><label for="cliente">Nome cliente</label><input id="cliente" placeholder="Nome e cognome"><label for="indirizzo">Indirizzo cantiere</label><input id="indirizzo" placeholder="Via, città"><label for="descrizione">Descrizione lavori</label><textarea id="descrizione" rows="3" placeholder="Descrivi l'intervento"></textarea></div><div class="card"><h3>Voci del preventivo</h3><div id="voci"></div><div class="no-print"><button onclick="aggiungiVoce()">+ Aggiungi lavorazione</button></div><p class="totale">Totale: <span id="totale">0,00 €</span></p><small>Importo indicativo; imposte e condizioni da definire.</small></div><div class="card no-print"><button onclick="salva()">Salva bozza</button><button onclick="window.print()">Stampa / Salva PDF</button><p id="messaggio" role="status"></p><small>La bozza è salvata soltanto su questo dispositivo e browser.</small></div></section>
-</main><script>
+<section id="edilizia" class="hidden"><div class="no-print"><button onclick="mostra('home')">← Indietro</button><button onclick="mostra('settings')">⚙ Dati attività</button></div><div class="card"><div id="intestazione" class="intestazione"></div><h2>Preventivo Edilizia</h2><label for="cliente">Nome cliente</label><input id="cliente" placeholder="Nome e cognome"><label for="indirizzo">Indirizzo cantiere</label><input id="indirizzo" placeholder="Via, città"><label for="descrizione">Descrizione lavori</label><textarea id="descrizione" rows="3" placeholder="Descrivi l'intervento"></textarea></div><div class="card no-print">
+<h2>Sopralluogo</h2>
+<p>Detta un lavoro alla volta oppure separali con “poi”. Indica il prezzo per unità.</p>
+<small>Il browser può inviare l’audio al servizio di riconoscimento vocale. Puoi anche usare la tastiera.</small>
+<p><button id="mic">Detta un lavoro</button> <span id="audio" role="status"></span></p>
+<label for="note">Appunti privati</label>
+<textarea id="note" rows="4" placeholder="Imbiancatura 50 metri quadri a 8 euro poi cartongesso 12 metri quadri a 40 euro"></textarea>
+<details><summary>Listino personale · €/m²</summary><p>Si applica alle nuove voci senza prezzo. Lascia vuoti i prezzi da concordare.</p><div id="listino" class="pair"></div><button onclick="saveList()">Salva listino</button><span id="statusList" role="status"></span></details>
+<button onclick="parseNotes()">Crea voci</button><button onclick="example()">Prova esempio</button>
+<p id="feedback" role="status"></p><details id="history"><summary>Appunti elaborati</summary><p style="white-space:pre-wrap" id="log"></p></details></div>
+<div class="card"><h3>Voci del preventivo</h3><div id="voci"></div><div class="no-print"><button onclick="aggiungiVoce()">+ Aggiungi lavorazione</button></div><p class="no-print" id="check" role="status"></p><p class="totale">Totale: <span id="totale">0,00 €</span></p><small>Importo indicativo; imposte e condizioni da definire.</small></div><div class="card no-print"><button onclick="salva()">Salva bozza</button><button onclick="exportPDF()">Stampa / Salva PDF</button><p id="messaggio" role="status"></p><small>Salvare sostituisce la bozza precedente in questo browser.</small></div></section>
+<section id="paper"></section><datalist id="units"><option>m²</option><option>m</option><option>a corpo</option><option>pz</option><option>ore</option></datalist></main><script>
 const campi=[['ditta','Nome della ditta'],['titolare','Nome e cognome del titolare'],['piva','Partita IVA'],['cf','Codice fiscale'],['sede','Indirizzo'],['email','Email'],['telefono','Telefono']];let profilo={};const $=id=>document.getElementById(id);const euro=n=>n.toLocaleString('it-IT',{style:'currency',currency:'EUR'});function mostra(id){['setup','home','settings','edilizia'].forEach(s=>$(s).classList.toggle('hidden',s!==id));if(id==='settings')riempi('settings');if(id==='edilizia')aggiornaIntestazione()}
 function creaCampi(area){const root=$(area+'Fields');campi.forEach(([id,nome])=>{const l=document.createElement('label');l.htmlFor=area+'-'+id;l.textContent=nome;const input=document.createElement('input');input.id=area+'-'+id;input.type=id==='email'?'email':id==='telefono'?'tel':'text';input.autocomplete='off';root.append(l,input)})}
 function riempi(area){campi.forEach(([id])=>$(area+'-'+id).value=profilo[id]||'')}
 function salvaProfilo(area){const nuovo={};campi.forEach(([id])=>nuovo[id]=$(area+'-'+id).value.trim());if(!nuovo.ditta&&!nuovo.titolare){$(area+'Msg').textContent='Inserisci almeno il nome della ditta o del titolare.';return}try{localStorage.setItem('nala360-profilo',JSON.stringify(nuovo));profilo=nuovo;aggiornaIntestazione();$(area+'Msg').textContent='Dati salvati.';if(area==='setup')mostra('home')}catch(e){$(area+'Msg').textContent='Impossibile salvare in questo browser.'}}
 function aggiornaIntestazione(){const righe=[];if(profilo.ditta)righe.push(profilo.ditta);if(profilo.titolare)righe.push('Titolare: '+profilo.titolare);if(profilo.piva)righe.push('Partita IVA: '+profilo.piva);if(profilo.cf)righe.push('Codice fiscale: '+profilo.cf);if(profilo.sede)righe.push(profilo.sede);if(profilo.email)righe.push('Email: '+profilo.email);if(profilo.telefono)righe.push('Telefono: '+profilo.telefono);$('intestazione').textContent=righe.join('\n')}
-function apriEdilizia(){mostra('edilizia');if(!document.querySelector('.voce'))aggiungiVoce()}
-function aggiungiVoce(d={}){const div=document.createElement('div');div.className='voce';div.innerHTML='<label>Lavorazione</label><input class="nome" placeholder="Es. Imbiancatura"><label>Quantità</label><input class="quantita" type="number" min="0" step="any" value="1"><label>Prezzo unitario (€)</label><input class="prezzo" type="number" min="0" step="any" value="0"><button type="button" class="rimuovi no-print">Rimuovi</button>';div.querySelector('.nome').value=d.nome||'';div.querySelector('.quantita').value=d.quantita??1;div.querySelector('.prezzo').value=d.prezzo??0;div.querySelectorAll('input').forEach(el=>el.addEventListener('input',calcola));div.querySelector('.rimuovi').onclick=()=>{div.remove();calcola()};$('voci').appendChild(div);calcola()}
-function datiVoci(){return [...document.querySelectorAll('.voce')].map(v=>({nome:v.querySelector('.nome').value,quantita:Number(v.querySelector('.quantita').value)||0,prezzo:Number(v.querySelector('.prezzo').value)||0}))}
-function calcola(){$('totale').textContent=euro(datiVoci().reduce((s,v)=>s+Math.max(0,v.quantita)*Math.max(0,v.prezzo),0))}
-function salva(){const dati={cliente:$('cliente').value,indirizzo:$('indirizzo').value,descrizione:$('descrizione').value,voci:datiVoci()};try{localStorage.setItem('nala360-edilizia',JSON.stringify(dati));$('messaggio').textContent='Bozza salvata su questo dispositivo.'}catch(e){$('messaggio').textContent='Impossibile salvare: controlla le impostazioni del browser.'}}
-creaCampi('setup');creaCampi('settings');try{profilo=JSON.parse(localStorage.getItem('nala360-profilo')||'{}')||{}}catch(e){profilo={}}riempi('setup');aggiornaIntestazione();mostra(profilo.ditta||profilo.titolare?'home':'setup');try{const dati=JSON.parse(localStorage.getItem('nala360-edilizia')||'null');if(dati){['cliente','indirizzo','descrizione'].forEach(id=>$(id).value=dati[id]||'');(dati.voci||[]).forEach(aggiungiVoce)}}catch(e){}
+function apriEdilizia(){mostra('edilizia');calcola()}
+
+const catalog=[
+ ['Imbiancatura',/imbianc|tinteggi|pittur/],['Controsoffitto',/controsoffitt/],
+ ['Cartongesso',/cartongesso/],['Rasatura',/rasatur|rasare/],
+ ['Posa SPC',/\bs\s*p\s*c\b/i],['Posa laminato',/laminato/],
+ ['Piastrellatura',/piastrell/],['Demolizione',/demoli/],['Posa parquet',/parquet/]]
+let rates={}
+try{rates=JSON.parse(localStorage.getItem('nala-rates'))||{}}catch{}
+catalog.forEach(([name],i)=>{
+ const l=document.createElement('label')
+ l.textContent=name
+ const f=document.createElement('input')
+ f.id='rate'+i;f.type='number';f.min=0;f.step='0.01';f.value=rates[name]||''
+ l.append(f);$('listino').append(l)
+})
+function saveList(){
+ const next={}
+ for(const [i,[name]] of catalog.entries()){
+ const f=$('rate'+i)
+ if(!f.reportValidity())return
+ next[name]=f.value}
+ try{localStorage.setItem('nala-rates',JSON.stringify(next));$('statusList').textContent='Salvato sul dispositivo'}catch{$('statusList').textContent='Salvataggio non disponibile'}
+}
+const speech=window.SpeechRecognition||window.webkitSpeechRecognition
+let recorder
+$('mic').onclick=()=>{
+ const fallback='Usa il microfono della tastiera negli appunti oppure scrivi.'
+ if(!speech){$('audio').textContent=fallback;$('note').focus();return}
+ if(recorder){recorder.stop();return}
+ try{
+ const r=recorder=new speech()
+ r.lang='it-IT'
+ r.onresult=e=>{$('note').value+=($('note').value.trim()?'\n':'')+e.results[0][0].transcript;$('audio').textContent='Controlla la trascrizione.'}
+ r.onerror=()=>{$('audio').textContent=fallback}
+ r.onend=()=>{recorder=null;$('mic').textContent='Detta un lavoro';if($('audio').textContent==='In ascolto…')$('audio').textContent=fallback}
+ r.start();$('audio').textContent='In ascolto…';$('mic').textContent='Ferma dettatura'
+ }catch{recorder=null;$('audio').textContent=fallback}
+}
+function example(){
+ if(!$('note').value.trim())$('note').value='Imbiancatura 50 metri quadri a 8 euro poi cartongesso 12 metri quadri a 40 euro'
+ else $('feedback').textContent='Elabora prima gli appunti già presenti.'
+}
+const words='zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove'.split(' ')
+const nums=new Map(words.map((w,i)=>[w,i]))
+;['venti','trenta','quaranta','cinquanta','sessanta','settanta','ottanta','novanta'].forEach((w,i)=>{
+ for(let j=0;j<10;j++)nums.set((j===1||j===8?w.slice(0,-1):w)+(j?words[j]:''),20+i*10+j)
+})
+nums.set('cento',100)
+function extract(raw){
+ const t=raw.toLowerCase().replace(/é/g,'e').replace(/[a-z]+/g,w=>nums.get(w)??w).replace(/(\d)\s+virgola\s+(\d)/g,'$1,$2')
+ const measures=[...t.matchAll(/(\d+(?:[.,]\d+)?)\s*(metri quadr(?:i|ati)|mq|m²|m2|metri lineari|metri|m\b|pezzi|pz|ore)/g)]
+ const prices=[...t.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:euro|€)/g)]
+ const flat=/a corpo|forfait/.test(t)
+ const unit=flat?'a corpo':!measures.length?'':/quadr|mq|²|2/.test(measures[0][2])?'m²':/pezzi|pz/.test(measures[0][2])?'pz':measures[0][2]==='ore'?'ore':'m'
+ const i=catalog.findIndex(([,re])=>re.test(t))
+ const uncertain=/€\s*\d/.test(t)&&!prices.length||measures.length>1||prices.length>1||/\b(non|senza|esclus[aoie]|totale|complessivi|invece|meno)\b|\d\s*(?:x|per)\s*\d|\d[.,]\d{3}\b|-\s*\d/.test(t)||flat&&measures.length
+ const q=uncertain?'':flat?1:measures[0]?.[1].replace(',','.')||''
+ const price=uncertain?'':prices[0]?.[1].replace(',','.')??(i>=0&&unit==='m²'&&!/€|euro/.test(t)?$('rate'+i).value:'')
+ const nome=t.replace(/\s*(?:\ba\s+)?\d+(?:[.,]\d+)?\s*(?:euro|€).*$/i,'').replace(/\d+(?:[.,]\d+)?\s*(?:metri quadr(?:i|ati)|mq|m²|m2|metri lineari|metri|m\b|pezzi|pz|ore)/ig,'').trim()
+ return {nome:uncertain?raw:nome?nome[0].toUpperCase()+nome.slice(1):raw,quantita:q,prezzo:price,unit}
+}
+function parseNotes(){
+ const raw=$('note').value.trim()
+ if(!raw){$('feedback').textContent='Scrivi o detta una lavorazione.';return}
+ const lines=raw.split(/\n|;|\b(?:e poi|poi|nuova voce|inoltre)\b|[.,]\s+(?!\d)|\s+e\s+(?=imbianc|cartongesso|tintegg|posa|rasatura|demoli|controsoffitto)/i).map(x=>x.trim()).filter(Boolean)
+ if(!lines.length)return
+ lines.forEach(x=>aggiungiVoce(extract(x)))
+ $('log').textContent+=raw+'\n';$('note').value=''
+ $('feedback').textContent=lines.length+' voci aggiunte. Controlla descrizioni, unità e prezzi prima di stampare.'
+ $('voci').scrollIntoView({block:'start'})
+}
+
+function aggiungiVoce(d={}){
+ const row=document.createElement('div')
+ row.className='voce'
+ row.innerHTML='<label>Lavorazione<textarea rows="2" class="nome"></textarea></label><div class="pair"><label>Quantità<input type="number" step="any" min="0" class="quantita"></label><label>Unità<input list="units" placeholder="m², m, pz…" class="unit"></label><label>Prezzo unitario €<input class="prezzo" type="number" step=".01" min="0"></label><p><b></b></p></div><small></small><br><button class="rimuovi">Rimuovi</button>'
+ for(const k of ['nome','quantita','unit','prezzo'])row.querySelector('.'+k).value=d[k]??(k==='quantita'?1:'')
+ row.oninput=calcola
+ row.querySelector('button').onclick=()=>{row.remove();calcola()}
+ $('voci').append(row);calcola()
+}
+function datiVoci(){
+ return [...document.querySelectorAll('.voce')].map(row=>{
+ const d={}
+ for(const k of ['nome','quantita','unit','prezzo'])d[k]=row.querySelector('.'+k).value.trim()
+ return d})
+}
+const cents=d=>Math.round(Number(d.quantita)*Math.round(Number(d.prezzo)*100))
+function calcola(){
+ const rows=datiVoci()
+ let total=0,bad=0
+ rows.forEach((d,i)=>{
+ const row=$('voci').children[i],missing=[]
+ if(!d.nome)missing.push('Quale lavoro?')
+ if(!(d.quantita>0))missing.push('Quale quantità?')
+ if(!d.unit)missing.push('Quale unità?')
+ if(!(d.prezzo>0)||!row.querySelector('.prezzo').validity.valid)missing.push('Quale prezzo unitario (max 2 decimali)?')
+ if(!Number.isSafeInteger(cents(d)))missing.push('Importo fuori limite')
+ if(missing.length)bad++;else total+=cents(d)
+ row.querySelector('small').textContent=missing.join(' ')
+ row.querySelector('b').textContent=missing.length?'Da completare':euro(cents(d)/100)
+ })
+ $('check').textContent=bad?'Totale parziale. Voci da completare: '+bad:!rows.length?'Aggiungi almeno una lavorazione.':''
+ $('totale').textContent=euro(total/100)
+ return rows.length&&!bad
+}
+function salva(){
+ const data={voci:datiVoci(),log:$('log').textContent}
+ for(const k of ['cliente','indirizzo','descrizione','note'])data[k]=$(k).value
+ try{localStorage.setItem('nala360-edilizia',JSON.stringify(data));$('messaggio').textContent='Bozza salvata in questo browser.'}
+ catch{$('messaggio').textContent='Salvataggio non disponibile in questo browser.'}
+}
+function exportPDF(){
+ if(!$('cliente').value.trim()){$('messaggio').textContent='Inserisci il nome del cliente.';$('cliente').focus();return}
+ if($('note').value.trim()){$('messaggio').textContent='Ci sono appunti da elaborare.';$('note').focus();return}
+ if(!calcola()){$('messaggio').textContent='Completa le voci indicate prima di stampare.';return}
+ const p=$('paper');p.replaceChildren()
+ function add(tag,txt){const el=document.createElement(tag);el.textContent=txt;p.append(el);return el}
+ add('h2','Preventivo • '+new Date().toLocaleDateString('it-IT'))
+ add('div',$('intestazione').textContent)
+ add('div','Cliente: '+$('cliente').value+'\n'+$('indirizzo').value+'\n'+$('descrizione').value)
+ datiVoci().forEach(d=>{
+ const el=add('div',d.nome+'\n'+Number(d.quantita).toLocaleString('it-IT',{maximumFractionDigits:8})+' '+d.unit+' × '+euro(Number(d.prezzo)))
+ const price=document.createElement('strong');price.textContent=euro(cents(d)/100);el.append(price)
+ })
+ add('h2','Totale '+$('totale').textContent)
+ add('small','Importo indicativo. Imposte e condizioni da definire.')
+ window.print()
+}
+creaCampi('setup');creaCampi('settings');try{profilo=JSON.parse(localStorage.getItem('nala360-profilo')||'{}')||{}}catch(e){profilo={}}riempi('setup');aggiornaIntestazione();mostra(profilo.ditta||profilo.titolare?'home':'setup');try{const dati=JSON.parse(localStorage.getItem('nala360-edilizia')||'null');if(dati){$('log').textContent=dati.log||'';['cliente','indirizzo','descrizione','note'].forEach(id=>$(id).value=dati[id]||'');(dati.voci||[]).forEach(aggiungiVoce)}}catch(e){}
 </script></body></html>
