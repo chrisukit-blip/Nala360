@@ -32,3 +32,17 @@ test('assistant is first navigation and creates no quote until editor save',()=>
 });
 
 test('removes only an explicit conversational command from the quote description',()=>{assert.equal(assistantWorkText('Nala, devo fare un preventivo per rifare un bagno di 6 metri quadrati.'),'Rifare un bagno di 6 metri quadrati.');assert.equal(assistantWorkText('Posa pavimento e materiale fornito dal cliente'),'Posa pavimento e materiale fornito dal cliente')});
+
+test('AI revision modifies the draft but not its agreed price and protects the prior draft on failure',async()=>{
+ const section=source.slice(source.indexOf('async function assistantRevise('),source.indexOf('async function assistantConfirm('));
+ const data={story:'Posa pavimento',scope:'',price:9500,proposalSource:'ai',proposal:{description:'Vecchio testo'}};
+ const state={mode:'quote',step:'review',data};
+ const run=(request)=>new Function('currentAssistant','activeProfile','demoMode','canFinance','quoteAiPrompt','parseQuoteProposal','request','assistantSay','assistantHome','quoteFailureMessage',section+';return assistantRevise')(()=>state,()=>({trade:'Altro',label:'Esempio'}),false,()=>true,(_t,notes)=>notes,JSON.parse,request,()=>{},()=>{},()=> 'Errore AI');
+ await run(async()=>({risposta:JSON.stringify({description:'Correzione applicata'})}))('Materiali cliente');
+ assert.equal(data.price,9500);assert.equal(data.proposal.description,'Correzione applicata');assert.deepEqual(data.revisions,['Materiali cliente']);
+ await assert.rejects(run(async()=>{throw Error('offline')})('Escludi imbiancatura'),/precedente/);assert.equal(data.proposal.description,'Correzione applicata');assert.equal(data.revisions.length,1);
+});
+test('synthetic AI check calls only the authenticated service and does not create records',()=>{
+ const section=source.slice(source.indexOf('async function assistantCheckAI('),source.indexOf('function quoteFailureMessage('));
+ assert.match(section,/if\(demoMode\|\|!canFinance\(\)\)return/);assert.match(section,/Scrivi-con-Nala/);assert.doesNotMatch(section,/\bdb\(/);assert.match(section,/Nessun preventivo salvato/);
+});
